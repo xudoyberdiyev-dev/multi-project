@@ -1,0 +1,876 @@
+// Savdo va ombor tizimi — ma'lumotlar bazasi modeli (MVP)
+// Manba: PRD va FRD — MVP talablari, ADR-001..018
+// Ushbu fayl yagona manba: migratsiyalar va ER diagramma shu fayldan chiqariladi (ADR-004).
+//
+// Umumiy qoidalar:
+//  - Har bir biznes jadvalida companyId bor (ADR-005, multi-tenant + RLS).
+//  - Pul summalari Decimal(18,2), kurslar Decimal(18,4), miqdorlar Int (ADR-015).
+//  - Tasdiqlangan hujjat o'zgarmaydi; bekor qilish teskari hujjat bilan (ADR-011).
+//  - Qoldiq partiya darajasida, FIFO (ADR-012). Joriy qoldiq jadvallari harakat
+//    jurnali bilan bitta tranzaksiyada yangilanadi (ADR-011, ADR-016).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────── ENUMLAR ───────────────────────────────
+
+enum Currency {
+  UZS
+  USD
+}
+
+enum Locale {
+  UZ_LATN
+  UZ_CYRL
+}
+
+enum LocationType {
+  WAREHOUSE
+  STORE
+}
+
+enum ProductUnitKind {
+  PACKED // qadoq yoki xalta bilan keladi (oyoq kiyim, taglik)
+  PIECE // faqat dona (masalan, ko'rpa)
+}
+
+enum CustomerType {
+  WHOLESALE
+  RETAIL
+}
+
+enum SmsMode {
+  MANUAL
+  AUTO
+}
+
+enum DocumentType {
+  OPENING_BALANCE // boshlang'ich qoldiq (import)
+  PURCHASE // kirim
+  PURCHASE_RETURN // yetkazib beruvchiga qaytarish
+  TRANSFER // ko'chirish
+  PACK_OPEN // qadoqni ochish
+  SALE // savdo
+  SALE_RETURN // mijozdan qaytarish
+  EXCHANGE // almashtirish
+  WRITE_OFF // brak / yo'qotish
+  CUSTOMER_PAYMENT // mijozdan to'lov
+  SUPPLIER_PAYMENT // yetkazib beruvchiga to'lov
+  DEBT_ADJUSTMENT // qarz tuzatish (sababi bilan)
+  EXPENSE // tovarga oid xarajat (yo'l haqi va h.k.)
+  REVERSAL // bekor qilish (teskari hujjat)
+}
+
+enum DocumentStatus {
+  POSTED
+  CANCELLED
+}
+
+enum SaleKind {
+  WHOLESALE
+  RETAIL
+}
+
+enum LineMode {
+  FULL_PACK // butun qadoq
+  HALF_PACK // yarim qadoq (xaridor tanlagan juftlar)
+  UNIT // ochiq qadoqdan juft / dona
+  PIECE // qadoqsiz dona tovar
+}
+
+enum StockForm {
+  FULL_PACK // to'liq qadoq (miqdor = qadoqlar soni)
+  OPEN_PACK_UNIT // ochiq qadoqdagi juft (miqdor = juftlar)
+  PIECE // dona tovar (miqdor = dona)
+}
+
+enum OpenPackStatus {
+  OPEN
+  EMPTY
+}
+
+enum OpenPackOrigin {
+  OPENED // to'liq qadoq ochilgan
+  RETURN // qaytarilgan juftlar uchun yaratilgan
+  OPENING // importdan
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  CLICK_PAYME
+}
+
+enum LedgerKind {
+  DEBT // qarz (+ oshadi, − kamayadi)
+  ADVANCE // avans (+ oshadi, − ishlatiladi)
+}
+
+enum ExpenseKind {
+  TRANSPORT // yo'l haqi
+  OTHER_GOODS // boshqa tovarga oid xarajat
+}
+
+enum WriteOffReason {
+  DAMAGED
+  LOST
+  OTHER
+}
+
+enum SmsStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum NotificationType {
+  OVERDUE_DEBT
+  LOW_STOCK
+  RATE_STALE
+}
+
+enum FileKind {
+  LOGO
+  PRODUCT_IMAGE
+  RECEIPT_PDF
+  IMPORT_SOURCE
+  EXPORT
+}
+
+enum ImportStatus {
+  UPLOADED
+  VALIDATED
+  APPLIED
+  ROLLED_BACK
+  FAILED
+}
+
+// ───────────────────── 1. KOMPANIYA VA KIRISH NAZORATI ─────────────────────
+
+model Company {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  phone       String?
+  address     String?
+  logoFileId  String?  @unique @db.Uuid
+  createdAt   DateTime @default(now())
+
+  logo        FileObject? @relation("CompanyLogo", fields: [logoFileId], references: [id])
+  users       User[]
+  roles       Role[]
+  locations   Location[]
+  categories  Category[]
+  brands      Brand[]
+  packConfigs PackConfig[]
+  products    Product[]
+  customers   Customer[]
+  suppliers   Supplier[]
+  documents   Document[]
+  files       FileObject[] @relation("CompanyFiles")
+  auditLogs     AuditLog[]
+  notifications Notification[]
+  smsTemplate   SmsTemplate?
+  smsMessages   SmsMessage[]
+  imports       ImportJob[]
+  sequences     DocumentSequence[]
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  companyId    String   @db.Uuid
+  phone        String   @unique // kirish: telefon + parol (FR-TIZ-01)
+  passwordHash String // bcrypt (ADR-017)
+  fullName     String
+  locale       Locale   @default(UZ_LATN)
+  isActive     Boolean  @default(true)
+  failedLogins Int      @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime @default(now())
+
+  company       Company        @relation(fields: [companyId], references: [id])
+  roles         UserRole[]
+  refreshTokens RefreshToken[]
+  documents     Document[]     @relation("DocumentCreatedBy")
+  docDiscounts  Document[]     @relation("DocumentDiscountBy")
+  lineDiscounts DocumentLine[] @relation("LineDiscountBy")
+  auditLogs     AuditLog[]
+
+  @@index([companyId])
+}
+
+model Role {
+  id        String  @id @default(uuid()) @db.Uuid
+  companyId String  @db.Uuid
+  name      String
+  isSystem  Boolean @default(false) // "Egasi" roli — o'chirilmaydi
+
+  company     Company          @relation(fields: [companyId], references: [id])
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@unique([companyId, name])
+}
+
+// Ruxsatlar global ro'yxat (ADR-014): masalan sale.create, cost.view
+model Permission {
+  code        String @id
+  groupName   String
+  description String
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId         String @db.Uuid
+  companyId String @db.Uuid
+  permissionCode String
+
+  role       Role       @relation(fields: [roleId], references: [id])
+  permission Permission @relation(fields: [permissionCode], references: [code])
+
+  @@id([roleId, permissionCode])
+}
+
+model UserRole {
+  userId String @db.Uuid
+  companyId String @db.Uuid
+  roleId String @db.Uuid
+
+  user User @relation(fields: [userId], references: [id])
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  companyId String @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
+  deviceName String?
+  expiresAt  DateTime // 30 kun (ADR-017)
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  userId     String?  @db.Uuid
+  action     String // masalan document.post, product.update
+  entityType String
+  entityId   String?
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, createdAt])
+}
+
+// ─────────────────────────────── 2. KATALOG ───────────────────────────────
+
+model Category {
+  id        String  @id @default(uuid()) @db.Uuid
+  companyId String  @db.Uuid
+  name      String
+  isActive  Boolean @default(true)
+
+  company    Company               @relation(fields: [companyId], references: [id])
+  attributes AttributeDefinition[]
+  products   Product[]
+
+  @@unique([companyId, name])
+}
+
+// Kategoriya bo'yicha qo'shimcha belgilar (FR-KAT-02)
+model AttributeDefinition {
+  id         String  @id @default(uuid()) @db.Uuid
+  companyId  String  @db.Uuid
+  categoryId String  @db.Uuid
+  name       String
+  sortOrder  Int     @default(0)
+
+  category Category                @relation(fields: [categoryId], references: [id])
+  values   ProductAttributeValue[]
+
+  @@unique([categoryId, name])
+  @@index([companyId])
+}
+
+model Brand {
+  id        String @id @default(uuid()) @db.Uuid
+  companyId String @db.Uuid
+  name      String
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  products Product[]
+
+  @@unique([companyId, name])
+}
+
+// Qadoq konfiguratsiyasi — modeldan alohida shablon (FR-KAT-03..05)
+model PackConfig {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  name       String
+  totalUnits Int // konfiguratsiyadagi jami juft (dona)
+  createdAt  DateTime @default(now())
+
+  company  Company          @relation(fields: [companyId], references: [id])
+  items    PackConfigItem[]
+  products Product[]
+
+  @@unique([companyId, name])
+}
+
+model PackConfigItem {
+  packConfigId String @db.Uuid
+  companyId String @db.Uuid
+  size         String // masalan "36"
+  quantity     Int
+
+  packConfig PackConfig @relation(fields: [packConfigId], references: [id])
+
+  @@id([packConfigId, size])
+}
+
+// Model (FR-KAT-06..09)
+model Product {
+  id           String          @id @default(uuid()) @db.Uuid
+  companyId    String          @db.Uuid
+  categoryId   String          @db.Uuid
+  brandId      String?         @db.Uuid
+  packConfigId String?         @db.Uuid // PACKED uchun majburiy
+  imageFileId  String?         @unique @db.Uuid
+  article      String
+  name         String
+  color        String          @default("")
+  unitKind     ProductUnitKind
+  minStock     Int? // kam qoldiq chegarasi, juft/dona (FR-OMB-12)
+  isActive     Boolean         @default(true) // sotuvdan chiqarish
+
+  // Joriy narxlar (FR-KAT-07). Ulgurji juft narxi = wholesalePackPrice / totalUnits (hisoblanadi).
+  // PACKED: narxlar shu yerda. PIECE: narxlar o'lcham bo'yicha ProductSize jadvalida.
+  priceCurrency      Currency
+  wholesalePackPrice Decimal? @db.Decimal(18, 2) // PACKED: ulgurji qadoq narxi
+  retailUnitPrice    Decimal? @db.Decimal(18, 2) // PACKED: chakana juft narxi
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company    Company                 @relation(fields: [companyId], references: [id])
+  category   Category                @relation(fields: [categoryId], references: [id])
+  brand      Brand?                  @relation(fields: [brandId], references: [id])
+  packConfig PackConfig?             @relation(fields: [packConfigId], references: [id])
+  image      FileObject?             @relation("ProductImage", fields: [imageFileId], references: [id])
+  attributes ProductAttributeValue[]
+  sizes      ProductSize[]
+  batches    Batch[]
+  lines      DocumentLine[]
+  movements  StockMovement[]
+
+  @@unique([companyId, article, color])
+  @@index([companyId, name])
+}
+
+// Dona tovar o'lchamlari va narxlari (masalan, ko'rpa: "1,5 kishilik", "2 kishilik").
+// O'lchamsiz dona tovarda bitta qator, size = "".
+model ProductSize {
+  productId          String  @db.Uuid
+  companyId          String  @db.Uuid
+  size               String  @default("")
+  wholesaleUnitPrice Decimal @db.Decimal(18, 2)
+  retailUnitPrice    Decimal @db.Decimal(18, 2)
+  isActive           Boolean @default(true)
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@id([productId, size])
+}
+
+model ProductAttributeValue {
+  productId             String @db.Uuid
+  companyId String @db.Uuid
+  attributeDefinitionId String @db.Uuid
+  value                 String
+
+  product   Product             @relation(fields: [productId], references: [id])
+  attribute AttributeDefinition @relation(fields: [attributeDefinitionId], references: [id])
+
+  @@id([productId, attributeDefinitionId])
+}
+
+// ─────────────────────────── 3. OMBOR VA QOLDIQ ───────────────────────────
+
+model Location {
+  id        String       @id @default(uuid()) @db.Uuid
+  companyId String       @db.Uuid
+  name      String
+  type      LocationType
+  isActive  Boolean      @default(true)
+
+  company      Company         @relation(fields: [companyId], references: [id])
+  fullPacks    StockFullPack[]
+  openPacks    OpenPack[]
+  pieces       StockPiece[]
+  movements    StockMovement[]
+  documentsSrc Document[]      @relation("DocumentLocation")
+  documentsDst Document[]      @relation("DocumentToLocation")
+
+  @@unique([companyId, name])
+}
+
+// Partiya — bitta kirim qatori yoki boshlang'ich qoldiq (ADR-012, FR-XAR-04)
+model Batch {
+  id             String   @id @default(uuid()) @db.Uuid
+  companyId      String   @db.Uuid
+  productId      String   @db.Uuid
+  sourceLineId   String   @unique @db.Uuid // kirim yoki boshlang'ich qoldiq qatori
+  currency       Currency
+  rate           Decimal  @db.Decimal(18, 4) // kirim kunidagi kurs
+  packCost       Decimal? @db.Decimal(18, 2) // PACKED: bir qadoq xarid narxi
+  unitsPerPack   Int? // PACKED: shu partiyadagi qadoqdagi juftlar (FR-XAR-03)
+  unitCost       Decimal  @db.Decimal(18, 4) // bir juft/dona tannarxi, 4 xona (FR-OMB-09, ADR-015)
+  receivedAt     DateTime
+
+  product    Product         @relation(fields: [productId], references: [id])
+  sourceLine DocumentLine    @relation("BatchSourceLine", fields: [sourceLineId], references: [id])
+  packItems  BatchPackItem[]
+  fullPacks  StockFullPack[]
+  openPacks  OpenPack[]
+  pieces     StockPiece[]
+  movements  StockMovement[]
+
+  @@index([companyId, productId, receivedAt]) // FIFO tartibi
+}
+
+// Partiya qadog'i tarkibi — konfiguratsiya nusxasi yoki kirimdagi farqli miqdor
+model BatchPackItem {
+  batchId  String @db.Uuid
+  companyId String @db.Uuid
+  size     String
+  quantity Int
+
+  batch Batch @relation(fields: [batchId], references: [id])
+
+  @@id([batchId, size])
+}
+
+// Joriy qoldiq: to'liq qadoqlar (joy × partiya)
+model StockFullPack {
+  companyId  String @db.Uuid
+  locationId String @db.Uuid
+  batchId    String @db.Uuid
+  quantity   Int // qadoqlar soni, >= 0 (FR-OMB-04)
+
+  location Location @relation(fields: [locationId], references: [id])
+  batch    Batch    @relation(fields: [batchId], references: [id])
+
+  @@id([locationId, batchId])
+  @@index([companyId])
+}
+
+// Ochiq qadoq — har biri alohida yozuv (FR-OMB-05..08)
+model OpenPack {
+  id         String         @id @default(uuid()) @db.Uuid
+  companyId  String         @db.Uuid
+  locationId String         @db.Uuid
+  batchId    String         @db.Uuid
+  origin     OpenPackOrigin
+  status     OpenPackStatus @default(OPEN)
+  openedAt   DateTime
+  documentId String         @db.Uuid // ochgan hujjat
+
+  location  Location        @relation(fields: [locationId], references: [id])
+  batch     Batch           @relation(fields: [batchId], references: [id])
+  document  Document        @relation(fields: [documentId], references: [id])
+  items     OpenPackItem[]
+  movements StockMovement[]
+
+  @@index([companyId, locationId, status, openedAt]) // FIFO ochiq qadoqlar
+}
+
+// Ochiq qadoqdagi qolgan juftlar, o'lcham bo'yicha
+model OpenPackItem {
+  openPackId String @db.Uuid
+  companyId String @db.Uuid
+  size       String
+  quantity   Int // >= 0
+
+  openPack OpenPack @relation(fields: [openPackId], references: [id])
+
+  @@id([openPackId, size])
+}
+
+// Joriy qoldiq: qadoqsiz dona tovar
+model StockPiece {
+  companyId  String @db.Uuid
+  locationId String @db.Uuid
+  batchId    String @db.Uuid
+  size       String @default("")
+  quantity   Int // >= 0
+
+  location Location @relation(fields: [locationId], references: [id])
+  batch    Batch    @relation(fields: [batchId], references: [id])
+
+  @@id([locationId, batchId, size])
+  @@index([companyId])
+}
+
+// Harakat jurnali — qoldiqning yagona haqiqat manbai (ADR-011)
+model StockMovement {
+  id         String    @id @default(uuid()) @db.Uuid
+  companyId  String    @db.Uuid
+  documentId String    @db.Uuid
+  lineId     String?   @db.Uuid
+  locationId String    @db.Uuid
+  productId  String    @db.Uuid
+  batchId    String    @db.Uuid
+  openPackId String?   @db.Uuid
+  form       StockForm
+  size       String    @default("")
+  quantity   Int // ishorali: + kirdi, − chiqdi
+  unitCost   Decimal   @db.Decimal(18, 4) // 4 xona; partiya valyutasida; FULL_PACK: qadoq tannarxi, aks holda juft/dona
+  createdAt  DateTime  @default(now())
+
+  document Document      @relation(fields: [documentId], references: [id])
+  line     DocumentLine? @relation(fields: [lineId], references: [id])
+  location Location      @relation(fields: [locationId], references: [id])
+  product  Product       @relation(fields: [productId], references: [id])
+  batch    Batch         @relation(fields: [batchId], references: [id])
+  openPack OpenPack?     @relation(fields: [openPackId], references: [id])
+
+  @@index([companyId, productId, createdAt])
+  @@index([documentId])
+}
+
+// ───────────────────── 4. KONTRAGENTLAR (MIJOZ, YETKAZIB BERUVCHI) ─────────────────────
+
+model Customer {
+  id             String       @id @default(uuid()) @db.Uuid
+  companyId      String       @db.Uuid
+  name           String
+  phone          String?
+  type           CustomerType
+  note           String?
+  smsMode        SmsMode      @default(MANUAL) // FR-MIJ-10
+  defaultDueDays Int? // mijoz darajasidagi nasiya muddati (FR-MIJ-02)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  company   Company                @relation(fields: [companyId], references: [id])
+  documents Document[]
+  ledger    CounterpartyLedger[]
+  balances  CustomerBalance[]
+  sms       SmsMessage[]
+
+  @@index([companyId, phone])
+}
+
+model Supplier {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  name      String
+  phone     String?
+  note      String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  company   Company              @relation(fields: [companyId], references: [id])
+  documents Document[]
+  ledger    CounterpartyLedger[]
+  balances  SupplierBalance[]
+
+  @@index([companyId, phone])
+}
+
+// ─────────────────────────────── 5. HUJJATLAR ───────────────────────────────
+
+// Barcha operatsiyalar uchun yagona hujjat sarlavhasi (ADR-011)
+model Document {
+  id             String         @id @default(uuid()) @db.Uuid
+  companyId      String         @db.Uuid
+  type           DocumentType
+  number         String // har tur bo'yicha ketma-ket raqam
+  status         DocumentStatus @default(POSTED)
+  documentDate   DateTime
+  locationId     String?        @db.Uuid // manba joy
+  toLocationId   String?        @db.Uuid // ko'chirishda qabul qiluvchi joy
+  customerId     String?        @db.Uuid
+  supplierId     String?        @db.Uuid
+  saleKind       SaleKind? // SALE uchun
+  currency       Currency
+  rate           Decimal        @db.Decimal(18, 4) // hujjat kunidagi USD kursi, so'mda (ADR-013)
+  subtotal       Decimal        @default(0) @db.Decimal(18, 2) // chegirmagacha
+  discountTotal  Decimal        @default(0) @db.Decimal(18, 2)
+  discountById   String?        @db.Uuid // butun savdo chegirmasini kim berdi (FR-SAV-07)
+  total          Decimal        @default(0) @db.Decimal(18, 2)
+  costTotal      Decimal        @default(0) @db.Decimal(18, 2) // FIFO tannarx
+  dueDate        DateTime? // nasiya muddati
+  expenseKind    ExpenseKind?
+  writeOffReason WriteOffReason?
+  note           String?
+  relatedDocId   String?        @db.Uuid // masalan: xarajat → kirim, qaytarish → savdo, brak → qaytarish
+  reversalOfId   String?        @unique @db.Uuid // REVERSAL qaysi hujjatni bekor qiladi
+  createdById    String         @db.Uuid
+  createdAt      DateTime       @default(now())
+
+  company    Company     @relation(fields: [companyId], references: [id])
+  location   Location?   @relation("DocumentLocation", fields: [locationId], references: [id])
+  toLocation Location?   @relation("DocumentToLocation", fields: [toLocationId], references: [id])
+  customer   Customer?   @relation(fields: [customerId], references: [id])
+  supplier   Supplier?   @relation(fields: [supplierId], references: [id])
+  createdBy  User        @relation("DocumentCreatedBy", fields: [createdById], references: [id])
+  discountBy User?       @relation("DocumentDiscountBy", fields: [discountById], references: [id])
+  relatedDoc Document?   @relation("DocumentRelated", fields: [relatedDocId], references: [id])
+  relatedTo  Document[]  @relation("DocumentRelated")
+  reversalOf Document?   @relation("DocumentReversal", fields: [reversalOfId], references: [id])
+  reversedBy Document?   @relation("DocumentReversal")
+
+  lines        DocumentLine[]
+  movements    StockMovement[]
+  payments     Payment[]
+  ledger       CounterpartyLedger[]
+  openedPacks  OpenPack[]
+  receiptFile  FileObject?         @relation("DocumentReceipt")
+  importJob    ImportJob?          @relation("ImportOpeningDoc")
+
+  @@unique([companyId, type, number])
+  @@index([companyId, type, documentDate])
+  @@index([customerId])
+  @@index([supplierId])
+}
+
+model DocumentLine {
+  id             String   @id @default(uuid()) @db.Uuid
+  companyId String @db.Uuid
+  documentId     String   @db.Uuid
+  productId      String   @db.Uuid
+  mode           LineMode
+  lineGroup      Int      @default(0) // yarim qadoq qatorlarini bitta guruhga bog'lash
+  size           String   @default("")
+  quantity       Int // FULL_PACK: qadoqlar; aks holda juft/dona
+  listPrice      Decimal  @db.Decimal(18, 2) // boshlang'ich birlik narxi
+  unitPrice      Decimal  @db.Decimal(18, 2) // yakuniy birlik narxi
+  discountAmount Decimal  @default(0) @db.Decimal(18, 2) // FR-SAV-07
+  discountById   String?  @db.Uuid // chegirmani kim berdi (FR-SAV-07)
+  amount         Decimal  @db.Decimal(18, 2)
+  costAmount     Decimal  @default(0) @db.Decimal(18, 2) // FIFO tannarx, hujjat valyutasida, hujjat kunidagi kurs bo'yicha (FR-HIS-04)
+  sourceLineId   String?  @db.Uuid // qaytarish/almashtirishda asl savdo qatori
+  isIncoming     Boolean  @default(false) // EXCHANGE: qaytgan (true) yoki berilgan (false) tovar
+
+  document    Document        @relation(fields: [documentId], references: [id])
+  product     Product         @relation(fields: [productId], references: [id])
+  discountBy  User?           @relation("LineDiscountBy", fields: [discountById], references: [id])
+  sourceLine  DocumentLine?   @relation("LineSource", fields: [sourceLineId], references: [id])
+  derived     DocumentLine[]  @relation("LineSource")
+  batch       Batch?          @relation("BatchSourceLine")
+  movements   StockMovement[]
+
+  @@index([documentId])
+}
+
+// ─────────────────────────── 6. PUL VA QARZ HISOBI ───────────────────────────
+
+// Pul harakati (kassa) — to'lov usuli bo'yicha (FR-HIS-12)
+model Payment {
+  id         String        @id @default(uuid()) @db.Uuid
+  companyId  String        @db.Uuid
+  documentId String        @db.Uuid
+  method     PaymentMethod
+  currency   Currency
+  amount     Decimal       @db.Decimal(18, 2) // ishorali: + kassaga kirdi, − chiqdi
+  createdAt  DateTime      @default(now())
+
+  document Document @relation(fields: [documentId], references: [id])
+
+  @@index([companyId, method, currency])
+  @@index([documentId])
+}
+
+// Qarz va avans harakatlari — mijoz yoki yetkazib beruvchi (ADR-011, ADR-013)
+model CounterpartyLedger {
+  id               String     @id @default(uuid()) @db.Uuid
+  companyId        String     @db.Uuid
+  documentId       String     @db.Uuid
+  customerId       String?    @db.Uuid
+  supplierId       String?    @db.Uuid
+  kind             LedgerKind
+  currency         Currency
+  amount           Decimal    @db.Decimal(18, 2) // ishorali
+  dueDate          DateTime?
+  // Boshqa valyutada to'lov (FR-MIJ-05): to'langan valyuta, summa va kurs
+  paidCurrency     Currency?
+  paidAmount       Decimal?   @db.Decimal(18, 2)
+  conversionRate   Decimal?   @db.Decimal(18, 4)
+  createdAt        DateTime   @default(now())
+
+  document  Document  @relation(fields: [documentId], references: [id])
+  customer  Customer? @relation(fields: [customerId], references: [id])
+  supplier  Supplier? @relation(fields: [supplierId], references: [id])
+  allocatedFrom DebtAllocation[] @relation("AllocationCredit")
+  allocatedTo   DebtAllocation[] @relation("AllocationDebit")
+
+  @@index([companyId, customerId, currency])
+  @@index([companyId, supplierId, currency])
+}
+
+// To'lovni eng eski qarzlarga taqsimlash (FR-MIJ-04, FR-XAR-07) — muddat o'tganini aniqlash uchun
+model DebtAllocation {
+  creditEntryId String  @db.Uuid // to'lov / qaytarish yozuvi
+  companyId String @db.Uuid
+  debitEntryId  String  @db.Uuid // qarz yozuvi (nasiya savdo, kirim)
+  amount        Decimal @db.Decimal(18, 2)
+
+  credit CounterpartyLedger @relation("AllocationCredit", fields: [creditEntryId], references: [id])
+  debit  CounterpartyLedger @relation("AllocationDebit", fields: [debitEntryId], references: [id])
+
+  @@id([creditEntryId, debitEntryId])
+}
+
+// Joriy balans keshi (FR-MIJ-03) — har valyutada alohida
+model CustomerBalance {
+  customerId String   @db.Uuid
+  currency   Currency
+  companyId  String   @db.Uuid
+  debt       Decimal  @default(0) @db.Decimal(18, 2)
+  advance    Decimal  @default(0) @db.Decimal(18, 2)
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@id([customerId, currency])
+  @@index([companyId])
+}
+
+model SupplierBalance {
+  supplierId String   @db.Uuid
+  currency   Currency
+  companyId  String   @db.Uuid
+  debt       Decimal  @default(0) @db.Decimal(18, 2) // bizning qarzimiz
+
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+
+  @@id([supplierId, currency])
+  @@index([companyId])
+}
+
+// ───────────────────────────── 7. VALYUTA KURSI ─────────────────────────────
+
+// Global (kompaniyaga bog'liq emas): CBU kursi har kuni (FR-HIS-01)
+model ExchangeRate {
+  date      DateTime @db.Date
+  currency  Currency
+  rate      Decimal  @db.Decimal(18, 4) // 1 birlik = rate so'm
+  fetchedAt DateTime @default(now())
+
+  @@id([date, currency])
+}
+
+// ─────────────────────── 8. XABARNOMALAR VA SMS ───────────────────────
+
+model SmsTemplate {
+  companyId String   @id @db.Uuid
+  text      String // FR-HIS-16
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id])
+}
+
+model SmsMessage {
+  id                String    @id @default(uuid()) @db.Uuid
+  companyId         String    @db.Uuid
+  customerId        String    @db.Uuid
+  phone             String
+  text              String
+  status            SmsStatus @default(QUEUED)
+  providerMessageId String?
+  error             String?
+  isAuto            Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  sentAt            DateTime?
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  companyId String           @db.Uuid
+  type      NotificationType
+  payload   Json
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, readAt])
+}
+
+// ─────────────────────────── 9. FAYLLAR VA IMPORT ───────────────────────────
+
+model FileObject {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  kind        FileKind
+  storageKey  String // bucket ichidagi kalit (ADR-018)
+  mimeType    String
+  sizeBytes   Int
+  documentId  String?  @unique @db.Uuid // chek PDF uchun
+  createdAt   DateTime @default(now())
+
+  company        Company    @relation("CompanyFiles", fields: [companyId], references: [id])
+  companyLogo    Company?   @relation("CompanyLogo")
+  productImage   Product?   @relation("ProductImage")
+  document       Document?  @relation("DocumentReceipt", fields: [documentId], references: [id])
+  imports        ImportJob[]
+
+  @@index([companyId, kind])
+}
+
+model ImportJob {
+  id                String       @id @default(uuid()) @db.Uuid
+  companyId         String       @db.Uuid
+  sourceFileId      String       @db.Uuid
+  status            ImportStatus @default(UPLOADED)
+  summary           Json? // jami tovar, qadoq, qarz (FR-TIZ-09)
+  errors            Json? // qator raqami bilan xatolar
+  openingDocumentId String?      @unique @db.Uuid
+  createdAt         DateTime     @default(now())
+
+  sourceFile FileObject @relation(fields: [sourceFileId], references: [id])
+  openingDocument Document? @relation("ImportOpeningDoc", fields: [openingDocumentId], references: [id])
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+}
+
+// ─────────────────────────── 10. TIZIM ───────────────────────────
+
+// Hujjat raqamlari ketma-ketligi
+model DocumentSequence {
+  companyId String       @db.Uuid
+  type      DocumentType
+  year      Int
+  lastValue Int          @default(0)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@id([companyId, type, year])
+}

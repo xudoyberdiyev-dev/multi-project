@@ -7,6 +7,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { ALL_PERMISSION_CODES, OWNER_ROLE_NAME, PermissionCode } from '../src/auth/permissions';
+import { CBU_RATE_CLIENT, CbuRateClient } from '../src/exchange-rates/cbu-rate.client';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 export const API = '/api/v1';
@@ -18,8 +19,16 @@ export interface TestContext {
   http: () => ReturnType<typeof request>;
 }
 
-export async function createApp(): Promise<TestContext> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+/** Testlarda tarmoq yo'q: standart CBU mijozi har doim xato beradi. */
+export const offlineCbuClient: CbuRateClient = {
+  fetchUsdRate: () => Promise.reject(new Error('network disabled in tests')),
+};
+
+export async function createApp(opts: { cbuClient?: CbuRateClient } = {}): Promise<TestContext> {
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(CBU_RATE_CLIENT)
+    .useValue(opts.cbuClient ?? offlineCbuClient)
+    .compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
   configureApp(app);
   await app.init();

@@ -1,4 +1,4 @@
-/** Sprint 1 biznes xato kodlari (docs/sprint-1.md) — hammasi 409 bilan qaytadi. */
+/** Biznes xato kodlari (docs/sprint-1.md, docs/sprint-2.md) — hammasi 409 bilan qaytadi. */
 export const BUSINESS_ERRORS = {
   LOGIN_LOCKED: "5 marta noto'g'ri parol, 15 daqiqa kuting",
   PASSWORD_WRONG: "Eski parol noto'g'ri",
@@ -8,6 +8,14 @@ export const BUSINESS_ERRORS = {
   ARTICLE_TAKEN: 'Bu artikul va rang band',
   PACK_CONFIG_REQUIRED: 'Qadoqli tovarga konfiguratsiya biriktiring',
   PRICE_REQUIRED: 'Majburiy narx kiritilmagan',
+  // Sprint 2
+  STOCK_INSUFFICIENT: 'Qoldiq yetarli emas',
+  TRANSFER_FORM_INVALID: "Ombordan do'konga faqat to'liq qadoq ko'chiriladi",
+  BATCH_HAS_SALES: "Partiyadan sotilgan yoki ko'chirilgan, kirimni bekor qilib bo'lmaydi",
+  ALREADY_CANCELLED: 'Hujjat allaqachon bekor qilingan',
+  PAYMENT_MISMATCH: "To'lov summasi hujjat summasidan oshib ketdi",
+  PHONE_DUPLICATE_WARNING: 'Bu telefon raqami bilan yozuv bor, tasdiqlang',
+  RATE_UNAVAILABLE: 'Valyuta kursi mavjud emas',
 } as const;
 
 export type BusinessErrorCode = keyof typeof BUSINESS_ERRORS;

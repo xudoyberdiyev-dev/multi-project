@@ -113,6 +113,16 @@ export interface ReverseOptions {
   lineIndex: ReadonlyMap<string, number>;
 }
 
+/** Faqat berilgan partiyalardan olish (berilmasa — hamma partiyalar, FIFO). */
+export interface BatchFilter {
+  batchIds?: readonly string[];
+}
+
+function batchSql(filter: BatchFilter): Prisma.Sql {
+  if (!filter.batchIds) return Prisma.empty;
+  return Prisma.sql`AND b.id = ANY(${[...filter.batchIds]}::uuid[])`;
+}
+
 @Injectable()
 export class StockService {
   // ───────────────────────────── kiritish (+) ─────────────────────────────
@@ -200,8 +210,9 @@ export class StockService {
   }
 
   /**
-   * Ochiq qadoqqa juftlar qo'shadi (ko'chirish manzili). Joyda shu partiyaning OPEN qadog'i
-   * bo'lsa — unga (eng eskisiga), aks holda origin OPENED, documentId = shu hujjat bilan yangisi.
+   * Ochiq qadoqqa juftlar qo'shadi (ko'chirish manzili, qaytarish). Joyda shu partiyaning OPEN
+   * qadog'i bo'lsa — unga (eng eskisiga), aks holda `origin` (ko'chirishda OPENED, qaytarishda
+   * RETURN), documentId = shu hujjat bilan yangisi. To'liq qadoq hech qachon qayta paydo bo'lmaydi.
    */
   async addUnits(
     tx: Tx,
@@ -211,6 +222,7 @@ export class StockService {
     quantity: number,
     unitCost: Prisma.Decimal.Value,
     openedAt: Date,
+    origin: OpenPackOrigin = OpenPackOrigin.OPENED,
   ): Promise<string> {
     assertPositive(quantity);
     const found = await tx.$queryRaw<{ id: string }[]>`
@@ -229,7 +241,7 @@ export class StockService {
           companyId: ref.companyId,
           locationId: ref.locationId,
           batchId,
-          origin: OpenPackOrigin.OPENED,
+          origin,
           openedAt,
           documentId: ref.documentId,
         },
@@ -252,11 +264,15 @@ export class StockService {
 
   // ───────────────────────────── chiqarish (−), FIFO ─────────────────────────────
 
-  /** To'liq qadoqlarni FIFO (partiya receivedAt bo'yicha) oladi. */
+  /**
+   * To'liq qadoqlarni FIFO (partiya receivedAt bo'yicha) oladi. `batchIds` — faqat shu
+   * partiyalardan (yetkazib beruvchiga qaytarish, qaytgan tovarni brak qilish).
+   */
   async takeFullPacks(
     tx: Tx,
     ref: MovementRef,
     quantity: number,
+    filter: BatchFilter = {},
   ): Promise<TakeResult<FullPackTake>> {
     assertPositive(quantity);
     const rows = await tx.$queryRaw<
@@ -274,7 +290,7 @@ export class StockService {
       FROM "StockFullPack" sfp
       JOIN "Batch" b ON b.id = sfp."batchId"
       WHERE sfp."companyId" = ${ref.companyId}::uuid AND sfp."locationId" = ${ref.locationId}::uuid
-        AND b."productId" = ${ref.productId}::uuid AND sfp.quantity > 0
+        AND b."productId" = ${ref.productId}::uuid AND sfp.quantity > 0 ${batchSql(filter)}
       ORDER BY b."receivedAt" ASC, b.id ASC
       FOR UPDATE OF sfp`;
     const available = rows.reduce((s, r) => s + r.quantity, 0);
@@ -322,6 +338,7 @@ export class StockService {
     ref: MovementRef,
     size: string,
     quantity: number,
+    filter: BatchFilter = {},
   ): Promise<TakeResult<UnitTake>> {
     assertPositive(quantity);
     const rows = await tx.$queryRaw<
@@ -340,7 +357,7 @@ export class StockService {
       JOIN "Batch" b ON b.id = op."batchId"
       WHERE op."companyId" = ${ref.companyId}::uuid AND op."locationId" = ${ref.locationId}::uuid
         AND b."productId" = ${ref.productId}::uuid AND op.status = 'OPEN'::"OpenPackStatus"
-        AND opi.size = ${size} AND opi.quantity > 0
+        AND opi.size = ${size} AND opi.quantity > 0 ${batchSql(filter)}
       ORDER BY op."openedAt" ASC, b."receivedAt" ASC, op.id ASC
       FOR UPDATE OF op, opi`;
     const available = rows.reduce((s, r) => s + r.quantity, 0);
@@ -509,12 +526,13 @@ export class StockService {
     return { ok: true, available, takes: [take] };
   }
 
-  /** Dona tovarni FIFO (partiya receivedAt) oladi. */
+  /** Dona tovarni FIFO (partiya receivedAt) oladi; `filter` — faqat shu partiyalardan. */
   async takePieces(
     tx: Tx,
     ref: MovementRef,
     size: string,
     quantity: number,
+    filter: BatchFilter = {},
   ): Promise<TakeResult<PieceTake>> {
     assertPositive(quantity);
     const rows = await tx.$queryRaw<
@@ -525,6 +543,7 @@ export class StockService {
       JOIN "Batch" b ON b.id = sp."batchId"
       WHERE sp."companyId" = ${ref.companyId}::uuid AND sp."locationId" = ${ref.locationId}::uuid
         AND b."productId" = ${ref.productId}::uuid AND sp.size = ${size} AND sp.quantity > 0
+        ${batchSql(filter)}
       ORDER BY b."receivedAt" ASC, b.id ASC
       FOR UPDATE OF sp`;
     const available = rows.reduce((s, r) => s + r.quantity, 0);

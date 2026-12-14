@@ -1,4 +1,4 @@
-/** Biznes xato kodlari (docs/sprint-1.md, docs/sprint-2.md, docs/sprint-3.md) — hammasi 409 bilan qaytadi. */
+/** Biznes xato kodlari (docs/sprint-1.md … docs/sprint-4.md) — hammasi 409 bilan qaytadi. */
 export const BUSINESS_ERRORS = {
   LOGIN_LOCKED: "5 marta noto'g'ri parol, 15 daqiqa kuting",
   PASSWORD_WRONG: "Eski parol noto'g'ri",
@@ -23,6 +23,13 @@ export const BUSINESS_ERRORS = {
   PACK_OPEN_REQUIRED: 'Qadoq ochish kerak: tasdiqlang (allowPackOpening: true)',
   PACK_OPEN_FORBIDDEN: "Qadoq ochish kerak, lekin huquq yo'q",
   HALF_PACK_INVALID: 'Yarim qadoq tarkibi qadoqqa mos emas',
+  // Sprint 4
+  OVERPAYMENT: "Yetkazib beruvchiga qarzdan ortiq to'lab bo'lmaydi",
+  RETURN_EXCEEDS_SALE: "Sotilganidan ko'p qaytarib bo'lmaydi",
+  PRICE_MISMATCH: 'Almashtirishda narxlar teng emas',
+  NOTE_REQUIRED: 'Qarz tuzatish uchun sabab yozing',
+  HAS_DEPENDENT_DOCUMENTS:
+    "Hujjatga bog'liq hujjatlar bor (qaytarish, almashtirish, brak) — avval ularni bekor qiling",
 } as const;
 
 export type BusinessErrorCode = keyof typeof BUSINESS_ERRORS;

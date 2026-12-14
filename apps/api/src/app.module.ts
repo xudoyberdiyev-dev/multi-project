@@ -17,6 +17,8 @@ import { LocationsModule } from './locations/locations.module';
 import { MeModule } from './me/me.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SalesModule } from './sales/sales.module';
+import { SettlementsModule } from './settlements/settlements.module';
+import { ReturnsModule } from './returns/returns.module';
 import { StockModule } from './stock/stock.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { WarehouseModule } from './warehouse/warehouse.module';
@@ -48,6 +50,8 @@ import { WarehouseModule } from './warehouse/warehouse.module';
     WarehouseModule,
     CustomersModule,
     SalesModule,
+    SettlementsModule,
+    ReturnsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }],

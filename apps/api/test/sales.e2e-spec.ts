@@ -161,8 +161,15 @@ describe('Sales (e2e)', () => {
     (await a.get(`/stock/products/${productId}?locationId=${locationId}`, fx.owner).expect(200))
       .body;
 
+  // Sprint 4: kartochka balansida muddati o'tgan qism ham bor; bu testlar faqat qarz/avansni tekshiradi.
   const balanceOf = async (fx: SalesFixture, customerId = fx.customer.id) =>
-    (await a.get(`/customers/${customerId}`, fx.owner).expect(200)).body.balances;
+    (
+      (await a.get(`/customers/${customerId}`, fx.owner).expect(200)).body.balances as {
+        currency: string;
+        debt: string;
+        advance: string;
+      }[]
+    ).map(({ currency, debt, advance }) => ({ currency, debt, advance }));
 
   async function colleague(fx: Fixture, permissions: PermissionCode[]): Promise<LoggedIn> {
     return login(

@@ -8,11 +8,11 @@ Ko'p kompaniyali (multi-tenant) backend, veb va mobil ilovalar.
 
 ```
 apps/
-  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–3)
+  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–4)
   web/      Next.js (ADR-002) — hali boshlanmagan
   mobile/   Flutter + Riverpod (ADR-001, ADR-008) — hali boshlanmagan
 packages/   umumiy turlar (keyin openapi.yaml dan generatsiya qilinadi)
-docs/       sprint hujjatlari (docs/sprint-1.md, docs/sprint-2.md, docs/sprint-3.md)
+docs/       sprint hujjatlari (docs/sprint-1.md … docs/sprint-4.md)
 ```
 
 `apps/api/prisma/schema.prisma` — ma'lumotlar bazasining yagona manbai (ADR-004).
@@ -122,6 +122,12 @@ alohida ketma-ketlik (`DocumentSequence`, tranzaksiya ichida atomar).
 | XR | Xarajat (EXPENSE) |
 | BK | Bekor qilish (REVERSAL) |
 | SV | Savdo (SALE, Sprint 3) |
+| MT | Mijozdan to'lov (CUSTOMER_PAYMENT, Sprint 4) |
+| QZ | Qarz tuzatish (DEBT_ADJUSTMENT, Sprint 4) |
+| YT | Yetkazib beruvchiga to'lov (SUPPLIER_PAYMENT, Sprint 4) |
+| QT | Mijozdan qaytarish (SALE_RETURN, Sprint 4) |
+| AL | Almashtirish (EXCHANGE, Sprint 4) |
+| YQ | Yetkazib beruvchiga qaytarish (PURCHASE_RETURN, Sprint 4) |
 
 ### Egasi qarori kerak
 
@@ -158,3 +164,28 @@ Standart tanlovlar (egasi o'zgartirishi mumkin) va chetlanishlar — `docs/sprin
 
 Bajarilmadi (keyingi sprintlar): mijoz to'lovlari, hisob-kitob varag'i, qaytarish (Sprint 4), chek PDF va
 chop etish (Sprint 5), boshqa valyutadagi to'lov.
+
+## Sprint 4 holati — hisob-kitob, qaytarish, almashtirish
+
+Batafsil: [docs/sprint-4.md](docs/sprint-4.md). Sxema o'zgarmadi (yangi migratsiya yo'q).
+
+Bajarildi:
+
+- Mijozdan to'lov (`/customer-payments`): bir nechta usul, boshqa valyutada (to'lov kunidagi CBU kursi bilan
+  qarz valyutasiga, kurs va summa hujjatda), eng eski nasiya savdodan taqsimlash (`DebtAllocation`),
+  ortig'i avans; bekor qilish teskari hujjat bilan.
+- Qarz tuzatish (`/debt-adjustments`, sabab majburiy), muddati o'tgan qarz, mijoz kartochkasi (qarz/avans
+  har valyutada, muddati o'tgan qism, jami xarid va foyda — `cost.view` bilan), ro'yxatda balans va qarz
+  bo'yicha saralash, `/customers/{id}/ledger` va `/customers/{id}/timeline`.
+- Qaytarish (`/sale-returns`): asl savdo qatori bo'yicha, sotilganidan ko'p emas, butun qadoq → to'liq qadoq,
+  juft → ochiq qadoq, asl partiya tannarxi, chegirma bilan qiymat qarzdan va/yoki naqd; brak bo'lsa
+  bog'langan brak hujjati. Almashtirish (`/exchanges`): faqat teng narxli tovarga, bitta hujjatda.
+- Yetkazib beruvchi: to'lov (`/supplier-payments`, eng eski kirimdan, ortiqcha to'lov yo'q, boshqa
+  valyutada), qaytarish (`/purchase-returns`, partiya narxida), kartochka jami, `/ledger`, `/timeline`.
+- Qisman to'langan savdoni bekor qilish: to'langan qism boshqa qarzlarga, qolgani avansga.
+- Parallel to'lovlar va parallel qaytarishlar uchun haqiqiy Postgres testlari.
+
+Standart tanlovlar (egasi o'zgartirishi mumkin) va veb panel shakllaridan farqlar — `docs/sprint-4.md` da.
+
+Bajarilmadi (keyingi sprintlar): qarz SMS'i (FR-MIJ-10) va SMS shabloni, Eskiz.uz (Sprint 5), hisobotlar,
+chek PDF, akt-sverka (tasdiqlanmagan).

@@ -2,6 +2,7 @@ import { CustomerType, SmsMode } from '@prisma/client';
 import {
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -119,4 +120,9 @@ export class CustomerListQuery extends PageQuery {
   @IsOptional()
   @IsEnum(CustomerType)
   type?: CustomerType;
+
+  /** `name` (odatiy) yoki `debt` — qarz kamayish tartibida (FR-MIJ-03). */
+  @IsOptional()
+  @IsIn(['name', 'debt'])
+  sort?: 'name' | 'debt';
 }

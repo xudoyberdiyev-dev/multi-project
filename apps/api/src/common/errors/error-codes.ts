@@ -1,4 +1,4 @@
-/** Biznes xato kodlari (docs/sprint-1.md … docs/sprint-4.md) — hammasi 409 bilan qaytadi. */
+/** Biznes xato kodlari (docs/sprint-1.md … docs/sprint-5.md) — hammasi 409 bilan qaytadi. */
 export const BUSINESS_ERRORS = {
   LOGIN_LOCKED: "5 marta noto'g'ri parol, 15 daqiqa kuting",
   PASSWORD_WRONG: "Eski parol noto'g'ri",
@@ -30,6 +30,16 @@ export const BUSINESS_ERRORS = {
   NOTE_REQUIRED: 'Qarz tuzatish uchun sabab yozing',
   HAS_DEPENDENT_DOCUMENTS:
     "Hujjatga bog'liq hujjatlar bor (qaytarish, almashtirish, brak) — avval ularni bekor qiling",
+  // Sprint 5
+  FILE_TOO_LARGE: 'Fayl hajmi katta',
+  PHONE_MISSING: "Mijozning telefoni yo'q, SMS yuborib bo'lmaydi",
+  NO_DEBT: "Mijozning qarzi yo'q, qarz SMS'i yuborilmaydi",
+  TEMPLATE_INVALID: "SMS shablonida noma'lum o'zgaruvchi",
+  REPORT_UNKNOWN: "Bunday hisobot yo'q",
+  FILE_INVALID: "Import fayli o'qilmadi",
+  IMPORT_HAS_ERRORS: "Xatolar tuzatilmaguncha import qo'llanmaydi",
+  IMPORT_NOT_APPLIED: "Qo'llanmagan importni bekor qilib bo'lmaydi",
+  IMPORT_ALREADY_APPLIED: "Import allaqachon qo'llangan yoki bekor qilingan",
 } as const;
 
 export type BusinessErrorCode = keyof typeof BUSINESS_ERRORS;
@@ -44,6 +54,7 @@ export const HTTP_ERRORS = {
   PAYLOAD_TOO_LARGE: { status: 413, title: "So'rov juda katta" },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, title: "Kontent turi qo'llab-quvvatlanmaydi" },
   INTERNAL: { status: 500, title: 'Ichki xato' },
+  SMS_SEND_FAILED: { status: 502, title: 'SMS provayder xabarni qabul qilmadi' },
 } as const;
 
 export type HttpErrorCode = keyof typeof HTTP_ERRORS;

@@ -31,7 +31,7 @@ export class AuthController {
   @Post('logout')
   @HttpCode(204)
   async logout(@CurrentUser() user: AuthUser, @Body() body: RefreshRequest): Promise<void> {
-    await this.auth.logout(user.userId, body.refreshToken);
+    await this.auth.logout(user, body.refreshToken);
   }
 
   @Public()

@@ -6,3 +6,6 @@ coverage/
 *.log
 .DS_Store
 *.tsbuildinfo
+
+# Mahalliy fayl ombori (STORAGE_DRIVER=local)
+storage/

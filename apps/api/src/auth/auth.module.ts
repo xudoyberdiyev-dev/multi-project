@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { InMemoryResetCodeStore, RESET_CODE_STORE } from './reset-code.store';
-import { LoggingSmsSender, SMS_SENDER } from './sms-sender';
+import { PrismaResetCodeStore, RESET_CODE_STORE } from './reset-code.store';
 import { TokensService } from './tokens.service';
 
 @Module({
@@ -10,8 +10,12 @@ import { TokensService } from './tokens.service';
   providers: [
     AuthService,
     TokensService,
-    { provide: RESET_CODE_STORE, useFactory: () => new InMemoryResetCodeStore() },
-    { provide: SMS_SENDER, useClass: LoggingSmsSender },
+    // Sprint 5: kodlar bazada (PasswordResetCode) — bir nechta instans va qayta ishga tushish uchun.
+    {
+      provide: RESET_CODE_STORE,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) => new PrismaResetCodeStore(prisma),
+    },
   ],
   exports: [AuthService],
 })

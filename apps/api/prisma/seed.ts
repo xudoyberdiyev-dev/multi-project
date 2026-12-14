@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { OWNER_ROLE_NAME, PERMISSIONS } from '../src/auth/permissions';
-import { maskPhone } from '../src/auth/sms-sender';
+import { maskPhone } from '../src/sms/sms-sender';
 import { PASSWORD_MIN, PHONE_PATTERN } from '../src/common/validation/validation';
 
 type Db = Pick<PrismaClient, '$transaction' | 'permission'>;

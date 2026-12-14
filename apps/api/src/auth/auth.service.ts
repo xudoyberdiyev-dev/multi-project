@@ -2,13 +2,14 @@ import { randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../common/audit/audit.service';
+import { AuthUser } from '../common/auth/auth-user';
 import { ApiError } from '../common/errors/api-errors';
 import { BusinessError } from '../common/errors/business-error';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginRequest, ResetConfirm, TokenPair } from './dto/auth.dto';
 import { RESET_CODE_STORE, ResetCodeStore } from './reset-code.store';
-import { SMS_SENDER, SmsSender } from './sms-sender';
+import { SMS_SENDER, SmsSender } from '../sms/sms-sender';
 import { hashRefreshToken, TokensService } from './tokens.service';
 
 export const MAX_FAILED_LOGINS = 5;
@@ -57,13 +58,23 @@ export class AuthService {
         data: { failedLogins: { increment: 1 } },
         select: { failedLogins: true },
       });
-      if (updated.failedLogins >= MAX_FAILED_LOGINS) {
+      const locked = updated.failedLogins >= MAX_FAILED_LOGINS;
+      if (locked) {
         await this.prisma.user.update({
           where: { id: user.id },
           data: { failedLogins: 0, lockedUntil: new Date(now.getTime() + LOCK_DURATION_MS) },
         });
-        throw new BusinessError('LOGIN_LOCKED');
       }
+      // FR-TIZ-06: muvaffaqiyatsiz kirish va bloklanish ham jurnalga (parol yozilmaydi).
+      await this.audit.log({
+        companyId: user.companyId,
+        userId: user.id,
+        action: locked ? 'auth.locked' : 'auth.login_failed',
+        entityType: 'User',
+        entityId: user.id,
+        payload: { phone: input.phone, failedLogins: updated.failedLogins },
+      });
+      if (locked) throw new BusinessError('LOGIN_LOCKED');
       throw invalidCredentials();
     }
 
@@ -131,11 +142,20 @@ export class AuthService {
   }
 
   /** Logout: berilgan refresh token bekor qilinadi (faqat o'z tokeni). Doim 204. */
-  async logout(userId: string, refreshToken: string): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
-      where: { tokenHash: hashRefreshToken(refreshToken), userId, revokedAt: null },
+  async logout(user: AuthUser, refreshToken: string): Promise<void> {
+    const res = await this.prisma.refreshToken.updateMany({
+      where: { tokenHash: hashRefreshToken(refreshToken), userId: user.userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (res.count) {
+      await this.audit.log({
+        companyId: user.companyId,
+        userId: user.userId,
+        action: 'auth.logout',
+        entityType: 'User',
+        entityId: user.userId,
+      });
+    }
   }
 
   /** FR-TIZ-02: javob telefon bor-yo'qligini oshkor qilmaydi. */

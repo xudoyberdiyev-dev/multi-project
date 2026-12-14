@@ -1,15 +1,38 @@
 'use client';
 
-import { Input, Table, Td, Th } from '@/components/ui';
-import type { DocumentLineView, DocumentView } from '@/lib/api/types';
+import { Checkbox, Input, Table, Td, Th } from '@/components/ui';
+import type { Currency, LineMode, Money, ReturnLineInput } from '@/lib/api/types';
 import { useI18n } from '@/lib/i18n';
 import { productLabel, useProductsMap } from '@/lib/queries';
 import { MoneyText } from '@/components/common';
 
 export type ReturnQty = Record<string, string>;
+/** Brak deb belgilangan qatorlar (asl qator id → true). */
+export type DefectiveMap = Record<string, boolean>;
 
-/** Qaytariladigan miqdorlar → API qatorlari (0 va bo'shlar tashlanadi). */
-export function toReturnLines(lines: DocumentLineView[], qty: ReturnQty) {
+/** Asl savdo qatori (GET /sales/{id} `lines`). */
+export interface ReturnSourceLine {
+  id: string;
+  productId: string;
+  mode: LineMode;
+  size: string;
+  quantity: number;
+  unitPrice: Money;
+}
+export interface ReturnSource {
+  currency: Currency;
+  lines: ReturnSourceLine[];
+}
+
+/**
+ * Qaytariladigan miqdorlar → API qatorlari (0 va bo'shlar tashlanadi). Butun qadoq qatori — qadoqlar
+ * soni (`size` siz), boshqalari — asl qator o'lchamidagi juft/dona.
+ */
+export function toReturnLines(
+  lines: ReturnSourceLine[],
+  qty: ReturnQty,
+  defective: DefectiveMap = {},
+): ReturnLineInput[] {
   return lines
     .map((l) => ({ line: l, n: Number.parseInt(qty[l.id] ?? '', 10) || 0 }))
     .filter((x) => x.n > 0)
@@ -17,10 +40,11 @@ export function toReturnLines(lines: DocumentLineView[], qty: ReturnQty) {
       sourceLineId: x.line.id,
       quantity: x.n,
       ...(x.line.mode === 'FULL_PACK' ? {} : { size: x.line.size }),
+      ...(defective[x.line.id] ? { defective: true } : {}),
     }));
 }
 
-export const returnQtyValid = (lines: DocumentLineView[], qty: ReturnQty) =>
+export const returnQtyValid = (lines: ReturnSourceLine[], qty: ReturnQty) =>
   lines.every((l) => {
     const v = qty[l.id] ?? '';
     if (!v) return true;
@@ -33,10 +57,15 @@ export function ReturnLinesTable({
   sale,
   qty,
   onChange,
+  defective,
+  onDefectiveChange,
 }: {
-  sale: DocumentView;
+  sale: ReturnSource;
   qty: ReturnQty;
   onChange: (q: ReturnQty) => void;
+  /** Berilsa — "Brak" ustuni (writeoff.create bilan). */
+  defective?: DefectiveMap;
+  onDefectiveChange?: (d: DefectiveMap) => void;
 }) {
   const { t } = useI18n();
   const products = useProductsMap(sale.lines.map((l) => l.productId));
@@ -50,6 +79,7 @@ export function ReturnLinesTable({
           <Th className="text-right">{t('sales.sold')}</Th>
           <Th className="text-right">{t('documents.unitPrice')}</Th>
           <Th>{t('sales.returnQty')}</Th>
+          {onDefectiveChange ? <Th>{t('sales.defective')}</Th> : null}
         </tr>
       </thead>
       <tbody className="divide-y divide-slate-100">
@@ -77,6 +107,15 @@ export function ReturnLinesTable({
                   onChange={(e) => onChange({ ...qty, [l.id]: e.target.value.replace(/\D/g, '') })}
                 />
               </Td>
+              {onDefectiveChange ? (
+                <Td>
+                  <Checkbox
+                    label={t('sales.defective')}
+                    checked={!!defective?.[l.id]}
+                    onChange={(v) => onDefectiveChange({ ...defective, [l.id]: v })}
+                  />
+                </Td>
+              ) : null}
             </tr>
           );
         })}

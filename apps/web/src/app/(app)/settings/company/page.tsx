@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ErrorBox, SuccessBox } from '@/components/common';
 import { Button, Card, Field, Input, PageHeader, Spinner, Textarea } from '@/components/ui';
 import { settingsApi } from '@/lib/api/endpoints';
+import { signedFileUrl } from '@/lib/api/files';
 import type { Company } from '@/lib/api/types';
 import { useI18n } from '@/lib/i18n';
 import { PHONE_RE } from '../../customers/customer-form';
@@ -103,10 +104,10 @@ function LogoCard({ company }: { company: Company }) {
   return (
     <Card title={t('settings.logo')}>
       <div className="flex flex-col gap-3">
-        {company.logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- tashqi vaqtinchalik havola, optimizatsiya kerak emas
+        {signedFileUrl(company.logoUrl) ? (
+          // eslint-disable-next-line @next/next/no-img-element -- imzolangan vaqtinchalik havola, optimizatsiya kerak emas
           <img
-            src={company.logoUrl}
+            src={signedFileUrl(company.logoUrl)!}
             alt={t('settings.logo')}
             className="h-16 w-auto object-contain"
           />

@@ -8,12 +8,13 @@ import { StatusBadge } from '@/components/document-view';
 import { DataTable, useCursorList } from '@/components/list';
 import { Button, Card, Input, PageHeader, Select } from '@/components/ui';
 import { salesApi } from '@/lib/api/endpoints';
-import type { SaleKind, SaleSummary } from '@/lib/api/types';
+import type { DocumentStatus, SaleKind, SaleSummary } from '@/lib/api/types';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { LocationSelect } from '@/components/pickers';
 import { useLocations } from '@/lib/queries';
 
-/** S-20 Savdolar ro'yxati: sana, tur bo'yicha filtr. */
+/** S-20 Savdolar ro'yxati: sana, tur, joy, holat bo'yicha filtr (GET /sales). */
 export default function SalesPage() {
   const { t } = useI18n();
   const router = useRouter();
@@ -21,11 +22,15 @@ export default function SalesPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [saleKind, setSaleKind] = useState<SaleKind | ''>('');
-  const list = useCursorList(['sales', from, to, saleKind], (cursor) =>
+  const [locationId, setLocationId] = useState('');
+  const [status, setStatus] = useState<DocumentStatus | ''>('');
+  const list = useCursorList(['sales', from, to, saleKind, locationId, status], (cursor) =>
     salesApi.list({
       from: from || undefined,
       to: to || undefined,
       saleKind: saleKind || undefined,
+      locationId: locationId || undefined,
+      status: status || undefined,
       cursor,
       limit: 50,
     }),
@@ -43,7 +48,7 @@ export default function SalesPage() {
         }
       />
       <Card>
-        <div className="mb-3 grid gap-2 sm:grid-cols-4">
+        <div className="mb-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
           <Input
             aria-label={t('common.from')}
             type="date"
@@ -65,6 +70,16 @@ export default function SalesPage() {
             <option value="RETAIL">{t('enums.saleKind.RETAIL')}</option>
             <option value="WHOLESALE">{t('enums.saleKind.WHOLESALE')}</option>
           </Select>
+          <LocationSelect value={locationId} onChange={setLocationId} allowAll />
+          <Select
+            aria-label={t('common.status')}
+            value={status}
+            onChange={(e) => setStatus(e.target.value as DocumentStatus | '')}
+          >
+            <option value="">{t('common.all')}</option>
+            <option value="POSTED">{t('enums.documentStatus.POSTED')}</option>
+            <option value="CANCELLED">{t('enums.documentStatus.CANCELLED')}</option>
+          </Select>
         </div>
         <DataTable<SaleSummary>
           rows={list.items}
@@ -85,6 +100,11 @@ export default function SalesPage() {
               render: (s) => t(`enums.saleKind.${s.saleKind}`),
             },
             {
+              key: 'customer',
+              title: t('sales.customer'),
+              render: (s) => s.customerName ?? '—',
+            },
+            {
               key: 'location',
               title: t('common.location'),
               render: (s) => locations.find((l) => l.id === s.locationId)?.name ?? '—',
@@ -100,6 +120,21 @@ export default function SalesPage() {
               className: 'text-right',
               render: (s) => <MoneyText value={s.total} currency={s.currency} />,
             },
+            ...(list.items.some((s) => s.profit !== undefined)
+              ? [
+                  {
+                    key: 'profit',
+                    title: t('customers.profit'),
+                    className: 'text-right',
+                    render: (s: SaleSummary) =>
+                      s.profit !== undefined ? (
+                        <MoneyText value={s.profit} currency={s.currency} />
+                      ) : (
+                        '—'
+                      ),
+                  },
+                ]
+              : []),
           ]}
         />
       </Card>

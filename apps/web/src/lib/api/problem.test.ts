@@ -7,6 +7,10 @@ const dict: Record<string, string> = {
   'errors.NETWORK': "Internet yo'q",
   'errors.stockLine': '{product}, {size}: kerak {requested}, bor {available}',
   'errors.lineIndex': '{line}-qator',
+  'errors.RETURN_EXCEEDS_SALE': "Ko'p qaytarib bo'lmaydi",
+  'errors.returnLine': '{line}-qator, {size}: {requested}/{available}',
+  'errors.packOpenLine': '{product}: {packs}',
+  'errors.overpaymentLine': '{debt} < {amount} {currency}',
 };
 const t = (key: string, params: Record<string, string | number> = {}) =>
   (dict[key] ?? key).replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? `{${k}}`));
@@ -31,6 +35,31 @@ describe('problem+json', () => {
     const m = problemMessage(p, t, has, (id) => (id === 'p1' ? 'Krossovka A1' : undefined));
     expect(m.message).toBe('Qoldiq yetmaydi');
     expect(m.details).toEqual(['Krossovka A1, 38: kerak 3, bor 1']);
+  });
+
+  it('adds detail lines for return, pack opening and overpayment problems', () => {
+    const ret = toProblem(409, {
+      status: 409,
+      code: 'RETURN_EXCEEDS_SALE',
+      errors: [{ lineIndex: 1, sourceLineId: 'l2', size: '38', requested: 2, available: 1 }],
+    });
+    expect(problemMessage(ret, t, has)).toEqual({
+      message: "Ko'p qaytarib bo'lmaydi",
+      details: ['2-qator, 38: 2/1'],
+    });
+    const pack = toProblem(409, {
+      status: 409,
+      code: 'PACK_OPEN_REQUIRED',
+      errors: [{ lineIndex: 0, productId: 'p1', mode: 'UNIT', size: '38', packs: 1 }],
+    });
+    expect(problemMessage(pack, t, has, () => 'Krossovka').details).toEqual(['Krossovka: 1']);
+    const over = toProblem(409, {
+      status: 409,
+      code: 'OVERPAYMENT',
+      errors: [{ currency: 'UZS', debt: '100.00', amount: '150.00' }],
+    });
+    expect(problemMessage(over, t, has).details).toEqual(['100.00 < 150.00 UZS']);
+    expect(toProblem(405, null).code).toBe('METHOD_NOT_ALLOWED');
   });
 
   it('falls back to status code when body is not JSON', async () => {

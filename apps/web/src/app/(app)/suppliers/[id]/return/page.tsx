@@ -1,25 +1,34 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { ErrorBox } from '@/components/common';
-import { DocCreated } from '@/components/doc-result';
+import {
+  DocCreated,
+  emptyPayment,
+  paymentRowsValid,
+  toPaymentLines,
+} from '@/components/doc-result';
 import {
   StockLinesEditor,
   toStockLines,
   validStockLines,
   type StockLineDraft,
 } from '@/components/lines';
-import { LocationSelect } from '@/components/pickers';
-import { Button, Card, Field, Input, PageHeader, Textarea } from '@/components/ui';
-import { warehouseApi } from '@/lib/api/endpoints';
+import { LocationSelect, PaymentsEditor, type PaymentRow } from '@/components/pickers';
+import { Button, Card, Field, PageHeader, Select, Textarea } from '@/components/ui';
+import { suppliersApi, warehouseApi } from '@/lib/api/endpoints';
+import { formatDate } from '@/lib/format';
 import type { DocumentView, PurchaseReturnInput } from '@/lib/api/types';
 import { useI18n } from '@/lib/i18n';
 import { useSupplier } from '@/lib/queries';
 import { useDocumentSubmit } from '@/lib/use-submit';
 
-/** S-54 Yetkazib beruvchiga qaytarish: joy, qatorlar, bog'liq kirim (ixtiyoriy). */
+/**
+ * S-54 Yetkazib beruvchiga qaytarish: joy, qatorlar, bog'liq kirim (ixtiyoriy — tanlansa tovar faqat
+ * shu kirim partiyalaridan), yetkazib beruvchi qaytargan pul (qarzdan ortig'i).
+ */
 export default function PurchaseReturnPage() {
   const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
@@ -29,6 +38,13 @@ export default function PurchaseReturnPage() {
   const [relatedDocId, setRelatedDocId] = useState('');
   const [lines, setLines] = useState<StockLineDraft[]>([]);
   const [note, setNote] = useState('');
+  const [refund, setRefund] = useState<PaymentRow[]>([emptyPayment()]);
+  // Shu yetkazib beruvchining tasdiqlangan kirimlari (lentaning birinchi sahifasi).
+  const purchases = useQuery({
+    queryKey: ['supplier-timeline', id, 'purchases'],
+    queryFn: () => suppliersApi.timeline(id, { limit: 100 }),
+    select: (page) => page.items.filter((d) => d.type === 'PURCHASE' && d.status === 'POSTED'),
+  });
   const [created, setCreated] = useState<DocumentView | null>(null);
   const submit = useDocumentSubmit(
     (body: PurchaseReturnInput, key: string) => warehouseApi.purchaseReturn(body, key),
@@ -37,7 +53,8 @@ export default function PurchaseReturnPage() {
       void queryClient.invalidateQueries();
     },
   );
-  const canSubmit = !!locationId && validStockLines(lines);
+  const canSubmit = !!locationId && validStockLines(lines) && paymentRowsValid(refund);
+  const payments = toPaymentLines(refund);
   const send = () =>
     canSubmit &&
     submit.mutate({
@@ -45,6 +62,7 @@ export default function PurchaseReturnPage() {
       locationId,
       relatedDocId: relatedDocId.trim() || null,
       lines: toStockLines(lines),
+      ...(payments.length ? { payments } : {}),
       note: note.trim() || null,
     });
   return (
@@ -68,11 +86,18 @@ export default function PurchaseReturnPage() {
               </Field>
               <Field label={t('warehouse.relatedDoc')}>
                 {(fid) => (
-                  <Input
+                  <Select
                     id={fid}
                     value={relatedDocId}
                     onChange={(e) => setRelatedDocId(e.target.value)}
-                  />
+                  >
+                    <option value="">{t('suppliers.anyPurchase')}</option>
+                    {(purchases.data ?? []).map((d) => (
+                      <option key={d.documentId} value={d.documentId}>
+                        {d.number} · {formatDate(d.documentDate)} · {d.total} {d.currency}
+                      </option>
+                    ))}
+                  </Select>
                 )}
               </Field>
             </div>
@@ -81,6 +106,9 @@ export default function PurchaseReturnPage() {
               onChange={setLines}
               locationId={locationId || undefined}
             />
+            <Field label={t('suppliers.refund')} hint={t('suppliers.refundHint')}>
+              {() => <PaymentsEditor rows={refund} onChange={setRefund} />}
+            </Field>
             <Field label={t('common.note')}>
               {(fid) => (
                 <Textarea

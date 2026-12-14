@@ -27,7 +27,8 @@ export function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
     (input: SupplierInput) =>
       supplier ? suppliersApi.update(supplier.id, input) : suppliersApi.create(input),
     (saved) => {
-      queryClient.setQueryData(qk.supplier(saved.id), saved);
+      // POST/PATCH kartochka `totals` siz qaytaradi — qayta o'qiladi.
+      void queryClient.invalidateQueries({ queryKey: qk.supplier(saved.id) });
       void queryClient.invalidateQueries({ queryKey: ['suppliers'] });
       router.push(`/suppliers/${saved.id}`);
     },

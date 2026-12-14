@@ -14,12 +14,14 @@ import { PaymentsEditor, type PaymentRow } from '@/components/pickers';
 import { Button, Card, Field, PageHeader, Spinner, Textarea } from '@/components/ui';
 import { salesApi } from '@/lib/api/endpoints';
 import type { DocumentView, SaleReturnInput } from '@/lib/api/types';
+import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
 import { useDocumentSubmit } from '@/lib/use-submit';
 import {
   ReturnLinesTable,
   returnQtyValid,
   toReturnLines,
+  type DefectiveMap,
   type ReturnQty,
 } from '../../return-lines';
 
@@ -27,9 +29,11 @@ import {
 export default function SaleReturnPage() {
   const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
+  const { can } = useAuth();
   const queryClient = useQueryClient();
-  const sale = useQuery({ queryKey: ['document', id], queryFn: () => salesApi.get(id) });
+  const sale = useQuery({ queryKey: ['sale', id], queryFn: () => salesApi.get(id) });
   const [qty, setQty] = useState<ReturnQty>({});
+  const [defective, setDefective] = useState<DefectiveMap>({});
   const [refund, setRefund] = useState<PaymentRow[]>([emptyPayment()]);
   const [note, setNote] = useState('');
   const [created, setCreated] = useState<DocumentView | null>(null);
@@ -41,7 +45,7 @@ export default function SaleReturnPage() {
     },
   );
   const s = sale.data;
-  const lines = s ? toReturnLines(s.lines, qty) : [];
+  const lines = s ? toReturnLines(s.lines, qty, defective) : [];
   const canSubmit =
     !!s && lines.length > 0 && returnQtyValid(s.lines, qty) && paymentRowsValid(refund);
   const send = () =>
@@ -63,7 +67,16 @@ export default function SaleReturnPage() {
       {s && !created ? (
         <Card>
           <div className="flex flex-col gap-4">
-            <ReturnLinesTable sale={s} qty={qty} onChange={setQty} />
+            <ReturnLinesTable
+              sale={s}
+              qty={qty}
+              onChange={setQty}
+              defective={defective}
+              onDefectiveChange={can('writeoff.create') ? setDefective : undefined}
+            />
+            {Object.values(defective).some(Boolean) ? (
+              <p className="text-xs text-slate-500">{t('sales.defectiveHint')}</p>
+            ) : null}
             <Field label={t('sales.refund')} hint={t('sales.refundHint')}>
               {() => (
                 <PaymentsEditor rows={refund} onChange={setRefund} fixedCurrency={s.currency} />

@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ErrorBox, MoneyText, SuccessBox, useDebounced } from '@/components/common';
 import { DataTable, useCursorList } from '@/components/list';
 import {
@@ -33,22 +33,22 @@ import { catalogApi, salesApi } from '@/lib/api/endpoints';
 import {
   PAYMENT_METHODS,
   type Customer,
-  type DocumentView,
   type PaymentMethod,
   type Product,
   type SaleInput,
+  type SaleView,
 } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
-import { formatMoney, isValidMoneyInput, isZero, sumMoney } from '@/lib/money';
+import { formatMoney, isValidMoneyInput, isZero } from '@/lib/money';
 import { productLabel, useLocations, useProductsMap } from '@/lib/queries';
 import {
   addItem,
-  buildLines,
   buildSaleRequest,
   emptyDraft,
   fillRemaining,
   itemQuantity,
+  packOpeningState,
   validatePaymentSplit,
   type CartItem,
   type SaleDraft,
@@ -69,7 +69,7 @@ export default function NewSalePage() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [selected, setSelected] = useState<Product | null>(null);
   const [categoryId, setCategoryId] = useState('');
-  const [created, setCreated] = useState<DocumentView | null>(null);
+  const [created, setCreated] = useState<SaleView | null>(null);
 
   // Joy tanlanmagan bo'lsa: chakana — do'kon, ulgurji — ombor (S-21).
   const defaultLocation = (kind: SaleDraft['saleKind']) =>
@@ -79,10 +79,12 @@ export default function NewSalePage() {
   const effective: SaleDraft = { ...draft, locationId, customerId: customer?.id ?? null };
   const patch = (p: Partial<SaleDraft>) => setDraft((d) => ({ ...d, ...p }));
   const patchItems = (items: CartItem[]) =>
-    setDraft((d) => ({ ...d, items, confirmPackOpen: false }));
+    setDraft((d) => ({ ...d, items, allowPackOpening: false }));
 
   const request = buildSaleRequest(effective);
-  const previewKey = useDebounced(JSON.stringify({ ...request, confirmPackOpen: false }), 250);
+  // Preview qadoq ochish tasdig'isiz: tasdiq faqat yuborishda (aks holda har bosishda qayta hisob).
+  const previewBody = JSON.stringify({ ...request, allowPackOpening: false });
+  const previewKey = useDebounced(previewBody, 250);
   const preview = useQuery({
     queryKey: ['sale-preview', previewKey],
     queryFn: ({ signal }) => salesApi.preview(JSON.parse(previewKey) as SaleInput, signal),
@@ -92,18 +94,12 @@ export default function NewSalePage() {
     staleTime: 0,
   });
   const pv = draft.items.length ? preview.data : undefined;
-  const stale =
-    preview.isFetching || previewKey !== JSON.stringify({ ...request, confirmPackOpen: false });
+  const stale = preview.isFetching || previewKey !== previewBody;
 
-  const { lineIndexes } = useMemo(() => buildLines(draft.items), [draft.items]);
+  // Preview qatorlari savat qatorlari bilan bir xil tartibda (`lineIndex` = savat indeksi).
   const lineAmount = (i: number) => {
-    if (!pv) return null;
-    const start = lineIndexes[i]!;
-    const end = lineIndexes[i + 1] ?? Number.MAX_SAFE_INTEGER;
-    const ls = pv.lines.filter((l) => l.lineIndex >= start && l.lineIndex < end);
-    return ls.length
-      ? { amount: sumMoney(ls.map((l) => l.amount)), belowCost: ls.some((l) => l.belowCost) }
-      : null;
+    const l = pv?.lines.find((x) => x.lineIndex === i);
+    return l ? { amount: l.amount, belowCost: l.belowCost } : null;
   };
 
   const split = validatePaymentSplit({
@@ -114,7 +110,7 @@ export default function NewSalePage() {
     saleKind: draft.saleKind,
     hasItems: draft.items.length > 0,
   });
-  const needsPackOpen = (pv?.packOpenings.length ?? 0) > 0;
+  const packState = packOpeningState(pv?.packOpenings ?? []);
   const packProducts = useProductsMap([
     ...(pv?.packOpenings.map((p) => p.productId) ?? []),
     ...(pv?.shortages.map((s) => s.productId) ?? []),
@@ -124,9 +120,11 @@ export default function NewSalePage() {
     !pv ||
     stale ||
     !split.ok ||
-    (pv.shortages.length ?? 0) > 0 ||
-    (needsPackOpen && (!can('pack.open') || !draft.confirmPackOpen)) ||
-    !isValidMoneyInput(draft.discountTotal || '0') ||
+    !pv.ok ||
+    pv.shortages.length > 0 ||
+    packState.forbidden ||
+    (packState.needsConfirmation && !draft.allowPackOpening) ||
+    !isValidMoneyInput(draft.discount || '0') ||
     draft.items.some((i) => !isValidMoneyInput(i.discount || '0'));
 
   const submit = useDocumentSubmit(
@@ -215,7 +213,7 @@ export default function NewSalePage() {
                   <LocationSelect
                     id={id}
                     value={locationId}
-                    onChange={(v) => patch({ locationId: v, confirmPackOpen: false })}
+                    onChange={(v) => patch({ locationId: v, allowPackOpening: false })}
                   />
                 )}
               </Field>
@@ -386,32 +384,43 @@ export default function NewSalePage() {
             </Alert>
           ) : null}
 
-          {needsPackOpen && pv ? (
-            <Alert tone="amber" title={t('sales.packOpenings')}>
+          {pv?.packOpenings.length ? (
+            <Alert
+              tone={packState.needsConfirmation ? 'amber' : 'indigo'}
+              title={t('sales.packOpenings')}
+            >
               <ul className="mb-2 list-disc pl-5">
                 {pv.packOpenings.map((p) => (
-                  <li key={p.productId}>
-                    {t('sales.packOpeningLine', {
-                      product:
-                        productLabel(packProducts.get(p.productId)) || p.productId.slice(0, 8),
-                      count: p.count,
-                    })}
+                  <li key={`${p.lineIndex}-${p.size}`}>
+                    {t(
+                      p.mode === 'HALF_PACK'
+                        ? 'sales.halfPackOpeningLine'
+                        : 'sales.packOpeningLine',
+                      {
+                        product:
+                          productLabel(packProducts.get(p.productId)) || p.productId.slice(0, 8),
+                        count: p.packs,
+                        size: p.size || '—',
+                      },
+                    )}
                   </li>
                 ))}
               </ul>
-              {can('pack.open') ? (
+              {!packState.needsConfirmation ? null : packState.forbidden ? (
+                <p>{t('sales.packOpenForbidden')}</p>
+              ) : (
                 <Checkbox
                   label={t('sales.confirmPackOpen')}
-                  checked={draft.confirmPackOpen}
-                  onChange={(v) => patch({ confirmPackOpen: v })}
+                  checked={draft.allowPackOpening}
+                  onChange={(v) => patch({ allowPackOpening: v })}
                 />
-              ) : (
-                <p>{t('sales.packOpenForbidden')}</p>
               )}
             </Alert>
           ) : null}
 
-          {pv?.belowCost ? <Alert tone="amber">{t('sales.belowCostWarning')}</Alert> : null}
+          {pv?.belowCostLines.length ? (
+            <Alert tone="amber">{t('sales.belowCostWarning')}</Alert>
+          ) : null}
 
           <Card>
             <div className="grid gap-4 md:grid-cols-2">
@@ -421,7 +430,7 @@ export default function NewSalePage() {
                   <Field
                     label={t('sales.saleDiscount')}
                     error={
-                      draft.discountTotal && !isValidMoneyInput(draft.discountTotal)
+                      draft.discount && !isValidMoneyInput(draft.discount)
                         ? t('common.invalidMoney')
                         : null
                     }
@@ -431,8 +440,8 @@ export default function NewSalePage() {
                         id={id}
                         inputMode="decimal"
                         placeholder="0"
-                        value={draft.discountTotal}
-                        onChange={(e) => patch({ discountTotal: e.target.value })}
+                        value={draft.discount}
+                        onChange={(e) => patch({ discount: e.target.value })}
                       />
                     )}
                   </Field>

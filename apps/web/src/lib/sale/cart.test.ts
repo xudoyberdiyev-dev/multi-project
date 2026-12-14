@@ -4,6 +4,7 @@ import {
   buildSaleRequest,
   emptyDraft,
   fillRemaining,
+  packOpeningState,
   validatePaymentSplit,
   type CartItem,
   type CartProduct,
@@ -25,7 +26,7 @@ const blanket: CartProduct = {
 };
 
 describe('cart → preview request', () => {
-  it('builds lines for every sale mode, half pack as a line group', () => {
+  it('builds one API line per cart item (preview lineIndex = cart index), half pack with items', () => {
     const items: CartItem[] = [
       { key: '1', product: shoe, mode: 'FULL_PACK', quantity: 2, discount: '' },
       {
@@ -42,22 +43,20 @@ describe('cart → preview request', () => {
       { key: '3', product: shoe, mode: 'UNIT', size: '39', quantity: 1, discount: '0' },
       { key: '4', product: blanket, mode: 'PIECE', size: '', quantity: 4, discount: '' },
     ];
-    const { lines, lineIndexes } = buildLines(items);
-    expect(lines).toEqual([
+    expect(buildLines(items)).toEqual([
       { productId: 'p1', mode: 'FULL_PACK', quantity: 2 },
       {
         productId: 'p1',
         mode: 'HALF_PACK',
-        size: '36',
-        quantity: 2,
-        lineGroup: 1,
-        discountAmount: '500.00',
+        items: [
+          { size: '36', quantity: 2 },
+          { size: '38', quantity: 3 },
+        ],
+        discount: '500.00',
       },
-      { productId: 'p1', mode: 'HALF_PACK', size: '38', quantity: 3, lineGroup: 1 },
       { productId: 'p1', mode: 'UNIT', size: '39', quantity: 1 },
       { productId: 'p2', mode: 'PIECE', size: '', quantity: 4 },
     ]);
-    expect(lineIndexes).toEqual([0, 1, 3, 4]);
   });
 
   it('builds the full sale request with payments in sale currency', () => {
@@ -66,7 +65,7 @@ describe('cart → preview request', () => {
       customerId: 'c1',
       currency: 'USD' as const,
       items: [{ key: '1', product: shoe, mode: 'FULL_PACK' as const, quantity: 1, discount: '' }],
-      discountTotal: '10',
+      discount: '10',
       payments: [
         { method: 'CASH' as const, amount: '100' },
         { method: 'CARD' as const, amount: '' },
@@ -74,7 +73,7 @@ describe('cart → preview request', () => {
       ],
       dueDate: '2026-12-31',
       note: '  ',
-      confirmPackOpen: true,
+      allowPackOpening: true,
     };
     expect(buildSaleRequest(draft)).toEqual({
       saleKind: 'WHOLESALE',
@@ -82,11 +81,11 @@ describe('cart → preview request', () => {
       customerId: 'c1',
       currency: 'USD',
       lines: [{ productId: 'p1', mode: 'FULL_PACK', quantity: 1 }],
-      discountTotal: '10.00',
+      discount: '10.00',
       payments: [{ method: 'CASH', currency: 'USD', amount: '100.00' }],
       dueDate: '2026-12-31',
       note: null,
-      confirmPackOpen: true,
+      allowPackOpening: true,
     });
   });
 
@@ -118,6 +117,25 @@ describe('cart → preview request', () => {
     });
     expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({ size: '38', quantity: 3 });
+  });
+});
+
+describe('pack openings from preview', () => {
+  const base = { lineIndex: 0, productId: 'p1', size: '38', packs: 1 };
+  it('half pack openings need no confirmation', () => {
+    expect(
+      packOpeningState([
+        { ...base, mode: 'HALF_PACK', requiresConfirmation: false, allowed: true },
+      ]),
+    ).toEqual({ needsConfirmation: false, forbidden: false });
+  });
+  it('unit sale opening needs confirmation and may be forbidden', () => {
+    expect(
+      packOpeningState([{ ...base, mode: 'UNIT', requiresConfirmation: true, allowed: true }]),
+    ).toEqual({ needsConfirmation: true, forbidden: false });
+    expect(
+      packOpeningState([{ ...base, mode: 'UNIT', requiresConfirmation: true, allowed: false }]),
+    ).toEqual({ needsConfirmation: true, forbidden: true });
   });
 });
 

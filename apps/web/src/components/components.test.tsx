@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ApiProblem } from '@/lib/api/problem';
@@ -25,6 +26,9 @@ vi.mock('@/lib/auth/auth', () => ({
     can: (p: string) => permissions.current.includes(p),
   }),
 }));
+vi.mock('@/lib/api/endpoints', () => ({
+  notificationsApi: { unreadCount: vi.fn(async () => ({ count: 3 })) },
+}));
 vi.mock('@/lib/queries', () => ({
   useProductsMap: () => new Map([['p1', { name: 'Krossovka', article: 'K-1', color: 'qora' }]]),
   productLabel: (p?: { name: string; article: string; color: string }) =>
@@ -32,7 +36,11 @@ vi.mock('@/lib/queries', () => ({
 }));
 
 const wrap = (ui: ReactNode, locale: 'UZ_LATN' | 'UZ_CYRL' = 'UZ_LATN') =>
-  render(<I18nProvider initialLocale={locale}>{ui}</I18nProvider>);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nProvider initialLocale={locale}>{ui}</I18nProvider>
+    </QueryClientProvider>,
+  );
 
 describe("Sidebar (ruxsat bo'yicha menyu)", () => {
   it("faqat ruxsat berilgan bandlarni ko'rsatadi", () => {
@@ -44,6 +52,12 @@ describe("Sidebar (ruxsat bo'yicha menyu)", () => {
     expect(screen.queryByRole('link', { name: 'Import' })).toBeNull();
     // Profil — har kim uchun.
     expect(screen.getByRole('link', { name: 'Profil' })).toBeInTheDocument();
+  });
+
+  it("o'qilmagan eslatmalar sonini ko'rsatadi", async () => {
+    permissions.current = ['notification.view'];
+    wrap(<Sidebar />);
+    expect(await screen.findByLabelText("3 ta o'qilmagan eslatma")).toHaveTextContent('3');
   });
 
   it('kirill tilida ham ishlaydi', () => {

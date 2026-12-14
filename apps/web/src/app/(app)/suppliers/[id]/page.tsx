@@ -10,20 +10,18 @@ import { emptyPayment, paymentRowsValid, toPaymentLines } from '@/components/doc
 import { DataTable, useCursorList } from '@/components/list';
 import { CurrencySelect, PaymentsEditor, type PaymentRow } from '@/components/pickers';
 import { Button, Card, Field, Modal, PageHeader, Spinner, Textarea } from '@/components/ui';
-import { documentsApi, suppliersApi } from '@/lib/api/endpoints';
-import {
-  CURRENCIES,
-  type Currency,
-  type DocumentSummary,
-  type SupplierDetail,
-} from '@/lib/api/types';
+import { suppliersApi } from '@/lib/api/endpoints';
+import { CURRENCIES, type Currency, type SupplierDetail, type TimelineItem } from '@/lib/api/types';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { isZero } from '@/lib/money';
 import { useSupplier } from '@/lib/queries';
 import { useDocumentSubmit } from '@/lib/use-submit';
 
-/** S-51 Yetkazib beruvchi kartochkasi: bizning qarzimiz, kirim/to'lov hujjatlari, to'lov, qaytarish. */
+/**
+ * S-51 Yetkazib beruvchi kartochkasi (FR-XAR-11): bizning qarzimiz, jami kirim/qaytarish/to'lov,
+ * hujjatlar lentasi (GET /suppliers/{id}/timeline), to'lov, qaytarish.
+ */
 export default function SupplierPage() {
   const { t } = useI18n();
   const router = useRouter();
@@ -32,8 +30,8 @@ export default function SupplierPage() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const s = supplier.data;
-  const docs = useCursorList(['documents', 'supplier', id], (cursor) =>
-    documentsApi.list({ supplierId: id, cursor, limit: 50 }),
+  const docs = useCursorList(['supplier-timeline', id], (cursor) =>
+    suppliersApi.timeline(id, { cursor, limit: 50 }),
   );
   return (
     <div>
@@ -89,17 +87,36 @@ export default function SupplierPage() {
               <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{s.note}</p>
             ) : null}
           </Card>
+          {s.totals.length ? (
+            <Card title={t('suppliers.totals')}>
+              <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+                {s.totals.map((x) => (
+                  <div key={x.currency} className="contents">
+                    <dt className="text-slate-500">{t(`enums.currencyName.${x.currency}`)}</dt>
+                    <dd className="sm:col-span-3">
+                      {t('suppliers.purchasesTotal')}:{' '}
+                      <MoneyText value={x.purchasesTotal} currency={x.currency} /> ·{' '}
+                      {t('suppliers.returnsTotal')}:{' '}
+                      <MoneyText value={x.returnsTotal} currency={x.currency} /> ·{' '}
+                      {t('suppliers.paymentsTotal')}:{' '}
+                      <MoneyText value={x.paymentsTotal} currency={x.currency} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          ) : null}
           <Card title={t('suppliers.ledger')}>
-            <DataTable<DocumentSummary>
+            <DataTable<TimelineItem>
               rows={docs.items}
-              rowKey={(d) => d.id}
+              rowKey={(d) => d.documentId}
               isLoading={docs.isLoading}
               error={docs.error}
               onRetry={() => void docs.refetch()}
               hasMore={docs.hasNextPage}
               loadingMore={docs.isFetchingNextPage}
               onLoadMore={() => void docs.fetchNextPage()}
-              onRowClick={(d) => router.push(`/documents/${d.id}`)}
+              onRowClick={(d) => router.push(`/documents/${d.documentId}`)}
               columns={[
                 { key: 'date', title: t('common.date'), render: (d) => formatDate(d.documentDate) },
                 {
@@ -118,6 +135,19 @@ export default function SupplierPage() {
                   title: t('common.total'),
                   className: 'text-right',
                   render: (d) => <MoneyText value={d.total} currency={d.currency} />,
+                },
+                {
+                  key: 'debt',
+                  title: t('suppliers.debtChange'),
+                  className: 'text-right',
+                  render: (d) =>
+                    d.debtChange.length
+                      ? d.debtChange.map((x) => (
+                          <span key={x.currency} className="block">
+                            <MoneyText value={x.amount} currency={x.currency} />
+                          </span>
+                        ))
+                      : '—',
                 },
               ]}
             />
@@ -159,7 +189,8 @@ function SupplierPaymentModal({
         {
           supplierId: supplier.id,
           currency: input.currency,
-          payments: toPaymentLines(input.rows, input.currency),
+          // To'lov boshqa valyutada bo'lishi mumkin — kun kursi bilan qarz valyutasiga o'giriladi.
+          payments: toPaymentLines(input.rows),
           note: input.note || null,
         },
         key,
@@ -198,7 +229,8 @@ function SupplierPaymentModal({
             currency={currency}
           />
         </p>
-        <PaymentsEditor rows={rows} onChange={setRows} fixedCurrency={currency} />
+        <PaymentsEditor rows={rows} onChange={setRows} />
+        <p className="text-xs text-slate-500">{t('customers.paymentCurrencyHint')}</p>
         <Field label={t('common.note')}>
           {(fid) => (
             <Textarea id={fid} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

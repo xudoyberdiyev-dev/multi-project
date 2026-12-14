@@ -10,6 +10,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Field,
   PageHeader,
   Spinner,
@@ -20,6 +21,7 @@ import {
 } from '@/components/ui';
 import { salesApi } from '@/lib/api/endpoints';
 import type { DocumentView, ExchangeInput, Product } from '@/lib/api/types';
+import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
 import { productLabel } from '@/lib/queries';
 import { addItem, buildLines, itemQuantity, type CartItem } from '@/lib/sale/cart';
@@ -36,12 +38,14 @@ import {
 export default function ExchangePage() {
   const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
+  const { can } = useAuth();
   const queryClient = useQueryClient();
-  const sale = useQuery({ queryKey: ['document', id], queryFn: () => salesApi.get(id) });
+  const sale = useQuery({ queryKey: ['sale', id], queryFn: () => salesApi.get(id) });
   const [qty, setQty] = useState<ReturnQty>({});
   const [items, setItems] = useState<CartItem[]>([]);
   const [selected, setSelected] = useState<Product | null>(null);
   const [note, setNote] = useState('');
+  const [allowPackOpening, setAllowPackOpening] = useState(false);
   const [created, setCreated] = useState<DocumentView | null>(null);
   const submit = useDocumentSubmit(
     (body: ExchangeInput, key: string) => salesApi.exchange(body, key),
@@ -60,7 +64,9 @@ export default function ExchangePage() {
     submit.mutate({
       saleId: s.id,
       returnLines,
-      newLines: buildLines(items).lines,
+      // Almashtirishda chegirma yo'q (backend 400 qaytaradi) — faqat tovar va miqdor.
+      newLines: buildLines(items.map((i) => ({ ...i, discount: '' }))),
+      allowPackOpening,
       note: note.trim() || null,
     });
 
@@ -123,6 +129,13 @@ export default function ExchangePage() {
                     ))}
                   </tbody>
                 </Table>
+              ) : null}
+              {can('pack.open') ? (
+                <Checkbox
+                  label={t('sales.confirmPackOpen')}
+                  checked={allowPackOpening}
+                  onChange={setAllowPackOpening}
+                />
               ) : null}
               <Field label={t('common.note')}>
                 {(fid) => (

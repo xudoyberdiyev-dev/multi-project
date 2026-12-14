@@ -10,6 +10,7 @@ import { ErrorBox, MoneyText, SuccessBox } from '@/components/common';
 import { CurrencySelect } from '@/components/pickers';
 import { Button, Card, Checkbox, Field, Input, Select, Table, Td, Th } from '@/components/ui';
 import { catalogApi } from '@/lib/api/endpoints';
+import { fileUrl } from '@/lib/api/files';
 import type { Currency, Product, ProductSize, UnitKind } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
@@ -414,6 +415,14 @@ function ImageCard({ product }: { product: Product }) {
   return (
     <Card title={t('catalog.image')}>
       <div className="flex flex-col gap-3">
+        {product.imageFileId ? (
+          // eslint-disable-next-line @next/next/no-img-element -- BFF orqali token bilan beriladi
+          <img
+            src={fileUrl(product.imageFileId) ?? undefined}
+            alt={product.name}
+            className="h-40 w-40 rounded border border-slate-200 object-contain"
+          />
+        ) : null}
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"

@@ -2,6 +2,7 @@ import { cmpMoney, dec, isPositive, Money, toMoneyString, type MoneyValue } from
 import type {
   Currency,
   LineMode,
+  PackOpeningNeed,
   PaymentLine,
   PaymentMethod,
   SaleInput,
@@ -51,11 +52,12 @@ export interface SaleDraft {
   currency: Currency;
   items: CartItem[];
   /** Butun savdoga chegirma (summa). */
-  discountTotal: string;
+  discount: string;
   payments: PaymentDraft[];
   dueDate: string | null;
   note: string;
-  confirmPackOpen: boolean;
+  /** Juft sotuvida qadoq ochishga rozilik (`allowPackOpening`). */
+  allowPackOpening: boolean;
 }
 
 export function emptyDraft(locationId = '', saleKind: SaleKind = 'RETAIL'): SaleDraft {
@@ -65,11 +67,11 @@ export function emptyDraft(locationId = '', saleKind: SaleKind = 'RETAIL'): Sale
     customerId: null,
     currency: 'UZS',
     items: [],
-    discountTotal: '',
+    discount: '',
     payments: [{ method: 'CASH', amount: '' }],
     dueDate: null,
     note: '',
-    confirmPackOpen: false,
+    allowPackOpening: false,
   };
 }
 
@@ -106,42 +108,35 @@ const moneyOrUndefined = (v: string): string | undefined => {
 };
 
 /**
- * Savat qatorlari → API qatorlari. Yarim qadoq: har tanlangan o'lcham alohida qator, bir xil
- * `lineGroup` bilan (Document.lineGroup, 04-modullar-va-db.md); chegirma guruhning birinchi qatorida.
- * `lineIndexes[i]` — i-savat qatorining birinchi API qatori indeksi (preview javobini moslash uchun).
+ * Savat qatorlari → API qatorlari, bir xil tartibda (preview `lineIndex` = savat indeksi).
+ * Yarim qadoq — bitta qator, tanlangan o'lchamlar `items` da; chegirma — `discount`.
  */
-export function buildLines(items: CartItem[]): { lines: SaleLineInput[]; lineIndexes: number[] } {
-  const lines: SaleLineInput[] = [];
-  const lineIndexes: number[] = [];
-  let group = 0;
-  for (const item of items) {
-    lineIndexes.push(lines.length);
-    const discountAmount = moneyOrUndefined(item.discount);
-    if (item.mode === 'HALF_PACK') {
-      group += 1;
-      const sizes = item.sizes.filter((s) => s.quantity > 0);
-      sizes.forEach((s, i) => {
-        lines.push({
+export function buildLines(items: CartItem[]): SaleLineInput[] {
+  return items.map((item) => {
+    const discount = moneyOrUndefined(item.discount);
+    const extra = discount ? { discount } : {};
+    switch (item.mode) {
+      case 'HALF_PACK':
+        return {
           productId: item.product.id,
-          mode: 'HALF_PACK',
-          size: s.size,
-          quantity: s.quantity,
-          lineGroup: group,
-          ...(i === 0 && discountAmount ? { discountAmount } : {}),
-        });
-      });
-      continue;
+          mode: 'HALF_PACK' as LineMode,
+          items: item.sizes
+            .filter((s) => s.quantity > 0)
+            .map((s) => ({ size: s.size, quantity: s.quantity })),
+          ...extra,
+        };
+      case 'FULL_PACK':
+        return { productId: item.product.id, mode: item.mode, quantity: item.quantity, ...extra };
+      default:
+        return {
+          productId: item.product.id,
+          mode: item.mode,
+          quantity: item.quantity,
+          size: item.size,
+          ...extra,
+        };
     }
-    const line: SaleLineInput = {
-      productId: item.product.id,
-      mode: item.mode as LineMode,
-      quantity: item.quantity,
-      ...(item.mode === 'FULL_PACK' ? {} : { size: item.size }),
-      ...(discountAmount ? { discountAmount } : {}),
-    };
-    lines.push(line);
-  }
-  return { lines, lineIndexes };
+  });
 }
 
 export function buildPayments(draft: SaleDraft): PaymentLine[] {
@@ -152,19 +147,30 @@ export function buildPayments(draft: SaleDraft): PaymentLine[] {
 
 /** Savat → `SaleInput` (preview va tasdiqlash uchun bir xil). */
 export function buildSaleRequest(draft: SaleDraft): SaleInput {
-  const { lines } = buildLines(draft.items);
-  const discountTotal = moneyOrUndefined(draft.discountTotal);
+  const discount = moneyOrUndefined(draft.discount);
   return {
     saleKind: draft.saleKind,
-    locationId: draft.locationId,
+    locationId: draft.locationId || null,
     customerId: draft.customerId,
     currency: draft.currency,
-    lines,
-    ...(discountTotal ? { discountTotal } : {}),
+    lines: buildLines(draft.items),
+    ...(discount ? { discount } : {}),
     payments: buildPayments(draft),
     dueDate: draft.dueDate || null,
     note: draft.note.trim() || null,
-    confirmPackOpen: draft.confirmPackOpen,
+    allowPackOpening: draft.allowPackOpening,
+  };
+}
+
+/** Preview: juft sotuvi uchun tasdiq kerak bo'lgan qadoq ochishlar (yarim qadoq — tasdiqsiz). */
+export function packOpeningState(openings: PackOpeningNeed[]): {
+  needsConfirmation: boolean;
+  forbidden: boolean;
+} {
+  const confirm = openings.filter((o) => o.requiresConfirmation);
+  return {
+    needsConfirmation: confirm.length > 0,
+    forbidden: confirm.some((o) => !o.allowed),
   };
 }
 

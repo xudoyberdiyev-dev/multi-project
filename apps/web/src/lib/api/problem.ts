@@ -59,6 +59,7 @@ const STATUS_CODES: Record<number, string> = {
   401: 'UNAUTHENTICATED',
   403: 'FORBIDDEN',
   404: 'NOT_FOUND',
+  405: 'METHOD_NOT_ALLOWED',
   413: 'PAYLOAD_TOO_LARGE',
   415: 'UNSUPPORTED_MEDIA_TYPE',
   429: 'TOO_MANY_REQUESTS',
@@ -112,7 +113,8 @@ type Has = (key: string) => boolean;
 
 /**
  * Foydalanuvchiga ko'rsatiladigan matn: avval `errors.<CODE>` tarjimasi, keyin server `title`,
- * oxirida umumiy xabar. STOCK_INSUFFICIENT va VALIDATION uchun tafsilot satrlari qo'shiladi.
+ * oxirida umumiy xabar. `errors[]` bor kodlar (STOCK_INSUFFICIENT, VALIDATION, RETURN_EXCEEDS_SALE,
+ * PACK_OPEN_*, OVERPAYMENT, HAS_DEPENDENT_DOCUMENTS, …) uchun tafsilot satrlari qo'shiladi.
  */
 export function problemMessage(
   error: unknown,
@@ -146,7 +148,50 @@ export function problemMessage(
   } else if (error.code === 'VALIDATION') {
     for (const f of error.fieldErrors) details.push(`${f.field}: ${f.message}`);
     if (!details.length && error.detail) details.push(error.detail);
-  } else if (error.code === 'TRANSFER_FORM_INVALID') {
+  } else if (error.code === 'RETURN_EXCEEDS_SALE') {
+    for (const e of error.errors) {
+      details.push(
+        t('errors.returnLine', {
+          line: typeof e.lineIndex === 'number' ? e.lineIndex + 1 : '?',
+          size: typeof e.size === 'string' && e.size ? e.size : '—',
+          requested: String(e.requested ?? '?'),
+          available: String(e.available ?? '?'),
+        }),
+      );
+    }
+  } else if (error.code === 'PACK_OPEN_REQUIRED' || error.code === 'PACK_OPEN_FORBIDDEN') {
+    for (const e of error.errors) {
+      const productId = typeof e.productId === 'string' ? e.productId : '';
+      details.push(
+        t('errors.packOpenLine', {
+          product: (productId && describeProduct?.(productId)) || productId.slice(0, 8),
+          packs: String(e.packs ?? '?'),
+        }),
+      );
+    }
+  } else if (error.code === 'OVERPAYMENT') {
+    for (const e of error.errors) {
+      if (typeof e.debt === 'string') {
+        details.push(
+          t('errors.overpaymentLine', {
+            debt: e.debt,
+            amount: String(e.amount ?? '?'),
+            currency: String(e.currency ?? ''),
+          }),
+        );
+      }
+    }
+  } else if (error.code === 'HAS_DEPENDENT_DOCUMENTS') {
+    for (const e of error.errors) {
+      if (typeof e.number === 'string' || typeof e.number === 'number') {
+        details.push(t('errors.dependentLine', { number: String(e.number) }));
+      }
+    }
+  } else if (
+    error.code === 'TRANSFER_FORM_INVALID' ||
+    error.code === 'HALF_PACK_INVALID' ||
+    error.code === 'PRICE_MISMATCH'
+  ) {
     for (const e of error.errors) {
       if (typeof e.lineIndex === 'number') {
         details.push(t('errors.lineIndex', { line: e.lineIndex + 1 }));

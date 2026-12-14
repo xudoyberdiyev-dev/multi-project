@@ -1,8 +1,10 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { notificationsApi } from '@/lib/api/endpoints';
 import { AuthProvider, useAuth } from '@/lib/auth/auth';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -44,9 +46,25 @@ export function RateBadge() {
   );
 }
 
+export const UNREAD_COUNT_KEY = ['notifications', 'unread-count'] as const;
+
+/** O'qilmagan eslatmalar soni (GET /notifications/unread-count), har daqiqada yangilanadi. */
+function useUnreadCount(enabled: boolean): number {
+  const { data } = useQuery({
+    queryKey: UNREAD_COUNT_KEY,
+    queryFn: notificationsApi.unreadCount,
+    enabled,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    retry: false,
+  });
+  return data?.count ?? 0;
+}
+
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();
-  const { me } = useAuth();
+  const { me, can } = useAuth();
+  const unread = useUnreadCount(can('notification.view'));
   const pathname = usePathname();
   const sections = filterNav(NAV, me?.permissions ?? []);
   const isActive = (href: string) =>
@@ -75,6 +93,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   )}
                 >
                   {t(`nav.items.${i.key}`)}
+                  {i.key === 'notifications' && unread > 0 ? (
+                    <span
+                      className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white"
+                      aria-label={t('notifications.unreadCount', { count: unread })}
+                    >
+                      {unread > 99 ? '99+' : unread}
+                    </span>
+                  ) : null}
                 </Link>
               </li>
             ))}

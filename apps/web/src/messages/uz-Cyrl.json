@@ -187,7 +187,20 @@
     "RATE_UNAVAILABLE": "Валюта курси мавжуд эмас",
     "stockLine": "{product}, ўлчам {size}: керак {requested}, бор {available}",
     "lineIndex": "{line}-қатор",
-    "loginFailed": "Телефон ёки парол нотўғри"
+    "loginFailed": "Телефон ёки парол нотўғри",
+    "IDEMPOTENCY_KEY_REUSED": "Сўров калити бошқа сўровда ишлатилган. Саҳифани янгилаб, қайта юборинг.",
+    "PACK_OPEN_REQUIRED": "Қадоқ очиш керак — қадоқ очишни тасдиқланг",
+    "HALF_PACK_INVALID": "Ярим қадоқ таркиби қадоққа мос эмас",
+    "HAS_DEPENDENT_DOCUMENTS": "Ҳужжатга боғлиқ ҳужжатлар бор (қайтариш, алмаштириш, брак) — аввал уларни бекор қилинг",
+    "NO_DEBT": "Мижознинг қарзи йўқ, қарз СМСъи юборилмайди",
+    "IMPORT_ALREADY_APPLIED": "Импорт аллақачон қўлланган ёки бекор қилинган",
+    "SMS_SEND_FAILED": "SMS провайдер хабарни қабул қилмади. Кейинроқ қайта уриниб кўринг.",
+    "METHOD_NOT_ALLOWED": "Бу амал қўллаб-қувватланмайди",
+    "UNSUPPORTED_MEDIA_TYPE": "Файл ёки маълумот тури қўллаб-қувватланмайди",
+    "returnLine": "{line}-қатор, ўлчам {size}: қайтариш {requested}, мумкин {available}",
+    "packOpenLine": "{product}: {packs} та қадоқ очилади",
+    "overpaymentLine": "Қарз {debt} {currency}, тўлов {amount} {currency}",
+    "dependentLine": "Боғлиқ ҳужжат № {number}"
   },
   "duplicate": {
     "title": "Телефон такрорланмоқда",
@@ -278,7 +291,6 @@
       "RATE_STALE": "Курс эскирган"
     },
     "importStatus": {
-      "UPLOADED": "Юкланди",
       "VALIDATED": "Текширилди",
       "APPLIED": "Қўлланди",
       "ROLLED_BACK": "Бекор қилинди",
@@ -287,6 +299,11 @@
     "locale": {
       "UZ_LATN": "O'zbekcha (lotin)",
       "UZ_CYRL": "Ўзбекча (кирилл)"
+    },
+    "smsStatus": {
+      "QUEUED": "Навбатда",
+      "SENT": "Юборилди",
+      "FAILED": "Хато"
     }
   },
   "rate": {
@@ -315,7 +332,13 @@
     "title": "Хабарномалар",
     "markRead": "Ўқилди",
     "empty": "Янги эслатма йўқ",
-    "unread": "Янги"
+    "unread": "Янги",
+    "lowStockText": "{count} та товар кам қолдиқда",
+    "markAllRead": "Ҳаммасини ўқилган деб белгилаш",
+    "overdueText": "{count} та мижознинг қарз муддати ўтган",
+    "rateMissingText": "Бугунги курс олинмади",
+    "rateStaleText": "Курс янгиланмаган: {date} санадаги {rate} ишлатилмоқда",
+    "unreadCount": "{count} та ўқилмаган эслатма"
   },
   "catalog": {
     "productsTitle": "Моделлар",
@@ -442,7 +465,17 @@
     "discount": "Чегирма",
     "costAmount": "Таннарх",
     "counterparty": "Контрагент",
-    "dueDate": "Тўлов муддати"
+    "dueDate": "Тўлов муддати",
+    "direction": "Йўналиш",
+    "incoming": "Қайтди",
+    "outgoing": "Берилди",
+    "receiptFormat": "Чек формати",
+    "receiptFormats": {
+      "58": "58 мм",
+      "80": "80 мм",
+      "a4": "А4"
+    },
+    "relatedDocuments": "Боғлиқ ҳужжатлар"
   },
   "sales": {
     "listTitle": "Савдолар",
@@ -505,7 +538,10 @@
     "newGoods": "Янги товарлар",
     "exchangeHint": "Алмаштириш фақат бир хил нархдаги товарга",
     "exchangeSubmit": "Алмаштиришни тасдиқлаш",
-    "kindDefaultLocation": "Улгуржи — омбор, чакана — дўкон одатий"
+    "kindDefaultLocation": "Улгуржи — омбор, чакана — дўкон одатий",
+    "defective": "Брак",
+    "defectiveHint": "Брак белгиланган жуфтлар қолдиққа қайтмайди — брак ҳужжати ёзилади",
+    "halfPackOpeningLine": "{product}, ярим қадоқ: {count} та қадоқ очилади"
   },
   "customers": {
     "title": "Мижозлар",
@@ -535,10 +571,18 @@
     "adjustConfirm": "Қарз {amount} га ўзгаради. Бу ҳужжат тарихда сақланади. Давом этасизми?",
     "sms": "SMS юбориш",
     "smsConfirm": "Мижозга қарз ҳақида SMS юборилсинми?",
-    "smsSent": "SMS навбатга қўйилди",
+    "smsSent": "SMS юборилди: {count} та",
     "paymentDone": "Тўлов қабул қилинди",
     "adjustDone": "Қарз тузатилди",
-    "pickCustomer": "Мижозни танланг"
+    "pickCustomer": "Мижозни танланг",
+    "adjustDueHint": "Қарз оширилса — тўлов муддати (ихтиёрий)",
+    "oldestDueDate": "Энг эски муддат",
+    "returnsTotal": "Қайтаришлар",
+    "smsEmpty": "SMS юборилмаган",
+    "smsHistory": "SMS тарихи",
+    "smsText": "Матн",
+    "smsAuto": "Автоматик",
+    "smsManual": "Қўлда"
   },
   "suppliers": {
     "title": "Етказиб берувчилар",
@@ -551,7 +595,15 @@
     "paymentDone": "Тўлов сақланди",
     "return": "Қайтариш",
     "returnTitle": "Етказиб берувчига қайтариш — {name}",
-    "returnDone": "Қайтариш сақланди"
+    "returnDone": "Қайтариш сақланди",
+    "anyPurchase": "Киримни танланг (ихтиёрий)",
+    "debtChange": "Қарз ўзгариши",
+    "paymentsTotal": "Алоҳида тўловлар",
+    "purchasesTotal": "Киримлар",
+    "refund": "Қайтарилган пул",
+    "refundHint": "Етказиб берувчи пулни қайтарса — усул ва суммани киритинг. Акс ҳолда қарзимиз камаяди.",
+    "returnsTotal": "Қайтаришлар",
+    "totals": "Жами айланма"
   },
   "reports": {
     "title": "Ҳисоботлар",
@@ -572,7 +624,12 @@
     "month": "Ой",
     "show": "Кўрсатиш",
     "totals": "Жами",
-    "noRows": "Танланган даврда маълумот йўқ"
+    "noRows": "Танланган даврда маълумот йўқ",
+    "limit": "Нечта",
+    "overdueOnly": "Фақат муддати ўтганлар",
+    "sort": "Саралаш",
+    "sortProfit": "Фойда бўйича",
+    "sortVolume": "Ҳажм бўйича"
   },
   "import": {
     "title": "Бошланғич қолдиқ импорти",
@@ -596,7 +653,27 @@
     "applied": "Импорт қўлланди",
     "rolledBack": "Импорт бекор қилинди",
     "openJob": "Аввалги импортни очиш (ID)",
-    "fixErrors": "Хатоларни файлда тузатиб, қайта юкланг"
+    "fixErrors": "Хатоларни файлда тузатиб, қайта юкланг",
+    "customerAdvance": "Мижозлар аванси",
+    "customerDebt": "Мижозлар қарзи",
+    "fullPacks": "Тўлиқ қадоқлар: {count}",
+    "history": "Импортлар тарихи",
+    "historyEmpty": "Ҳали импорт қилинмаган",
+    "newCounterparties": "Янги контрагентлар",
+    "newCounterpartiesValue": "Мижозлар: {customers}, етказиб берувчилар: {suppliers}",
+    "rowsBySection": "Жами {total} қатор: қолдиқ {stock}, мижозлар {customers}, етказиб берувчилар {suppliers}",
+    "sheet": "Варақ",
+    "stockValue": "Қолдиқ қиймати",
+    "supplierDebt": "Етказиб берувчиларга қарз",
+    "templateCsv": "CSV шаблон: {section}",
+    "templateXlsx": "Excel шаблон (барча варақлар)",
+    "templates": "Шаблонлар",
+    "templatesHint": "Шаблонни юклаб олинг, тўлдиринг ва шу ерга юкланг. Файл юкланганда дарҳол текширилади.",
+    "sections": {
+      "stock": "қолдиқ",
+      "customers": "мижозлар",
+      "suppliers": "етказиб берувчилар"
+    }
   },
   "audit": {
     "title": "Аудит журнали",
@@ -623,7 +700,9 @@
     "language": "Интерфейс тили",
     "changePassword": "Паролни ўзгартириш",
     "oldPassword": "Эски парол",
-    "passwordChanged": "Парол ўзгартирилди. Бошқа қурилмаларда қайта кириш керак бўлади."
+    "passwordChanged": "Парол ўзгартирилди. Бошқа қурилмаларда қайта кириш керак бўлади.",
+    "smsIsDefault": "Стандарт шаблон ишлатилмоқда",
+    "smsProviderLog": "SMS провайдер уланмаган: хабарлар фақат журналга ёзилади, мижозга етиб бормайди"
   },
   "notFound": {
     "title": "Саҳифа топилмади"

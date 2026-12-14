@@ -4,7 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
 import { documentsApi } from '@/lib/api/endpoints';
-import type { DocumentView as Doc } from '@/lib/api/types';
+import {
+  RECEIPT_FORMATS,
+  RECEIPT_TYPES,
+  type DocumentView as Doc,
+  type ReceiptFormat,
+  type SaleView,
+} from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -19,7 +25,7 @@ import {
 import { useDocumentSubmit } from '@/lib/use-submit';
 import { DocLink, ErrorBox, MoneyText } from './common';
 import { ConfirmDialog } from './confirm';
-import { Badge, Button, Card, Field, Table, Td, Textarea, Th } from './ui';
+import { Badge, Button, Card, Field, Select, Table, Td, Textarea, Th } from './ui';
 
 export function StatusBadge({ status }: { status: Doc['status'] }) {
   const { t } = useI18n();
@@ -30,13 +36,90 @@ export function StatusBadge({ status }: { status: Doc['status'] }) {
   );
 }
 
-/** Chek PDF ni yangi oynada ochadi (GET /documents/{id}/receipt, S-26). */
+/** GET /sales/{id} (SaleView) → umumiy hujjat ko'rinishi (DocumentDetails uchun). */
+export function saleAsDocument(
+  s: SaleView,
+  /** `GET /documents/{id}` dan: bog'liq hujjatlar (qaytarish, almashtirish, qadoq ochish) va qarz yozuvlari. */
+  extra?: Pick<Doc, 'relatedDocuments' | 'ledger'>,
+): Doc {
+  return {
+    id: s.id,
+    type: 'SALE',
+    number: s.number,
+    status: s.status,
+    documentDate: s.documentDate,
+    customerId: s.customerId,
+    supplierId: null,
+    currency: s.currency,
+    total: s.total,
+    locationId: s.locationId,
+    toLocationId: null,
+    rate: s.rate,
+    subtotal: s.subtotal,
+    discountTotal: s.discountTotal,
+    ...(s.costTotal !== undefined ? { costTotal: s.costTotal } : {}),
+    expenseKind: null,
+    writeOffReason: null,
+    note: s.note,
+    relatedDocId: null,
+    reversalOfId: null,
+    reversedById: s.reversedById,
+    createdById: s.createdById,
+    createdAt: s.createdAt,
+    lines: s.lines.map((l) => ({
+      id: l.id,
+      productId: l.productId,
+      mode: l.mode,
+      size: l.size,
+      quantity: l.quantity,
+      listPrice: l.listPrice,
+      unitPrice: l.unitPrice,
+      discountAmount: l.discountAmount,
+      amount: l.amount,
+      ...(l.costAmount !== undefined ? { costAmount: l.costAmount } : {}),
+      batchId: null,
+      sourceLineId: null,
+      isIncoming: false,
+    })),
+    payments: s.payments,
+    saleKind: s.saleKind,
+    dueDate: s.dueDate,
+    ledger: extra?.ledger ?? [],
+    relatedDocuments:
+      extra?.relatedDocuments ?? s.packOpenings.map((p) => ({ ...p, type: 'PACK_OPEN' as const })),
+  };
+}
+
+/**
+ * Chek PDF ni yangi oynada ochadi (GET /documents/{id}/receipt, S-26): 80/58 mm lenta yoki A4
+ * nakladnoy. Format tanlovi brauzerda eslab qolinadi.
+ */
 export function ReceiptButton({ documentId }: { documentId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [format, setFormat] = useState<ReceiptFormat>(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem(RECEIPT_FORMAT_KEY) : null;
+    return RECEIPT_FORMATS.includes(saved as ReceiptFormat) ? (saved as ReceiptFormat) : '80';
+  });
   return (
-    <>
+    <span className="inline-flex items-center gap-1">
+      <Select
+        aria-label={t('documents.receiptFormat')}
+        className="w-28"
+        value={format}
+        onChange={(e) => {
+          const f = e.target.value as ReceiptFormat;
+          setFormat(f);
+          localStorage.setItem(RECEIPT_FORMAT_KEY, f);
+        }}
+      >
+        {RECEIPT_FORMATS.map((f) => (
+          <option key={f} value={f}>
+            {t(`documents.receiptFormats.${f}`)}
+          </option>
+        ))}
+      </Select>
       <Button
         variant="secondary"
         disabled={busy}
@@ -44,7 +127,7 @@ export function ReceiptButton({ documentId }: { documentId: string }) {
           setBusy(true);
           setError(null);
           try {
-            const blob = await documentsApi.receipt(documentId);
+            const blob = await documentsApi.receipt(documentId, format, locale);
             const url = URL.createObjectURL(blob);
             window.open(url, '_blank', 'noopener');
             setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -58,9 +141,11 @@ export function ReceiptButton({ documentId }: { documentId: string }) {
         {t('common.receipt')}
       </Button>
       {error ? <ErrorBox error={error} /> : null}
-    </>
+    </span>
   );
 }
+
+const RECEIPT_FORMAT_KEY = 'ms.receiptFormat';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -71,8 +156,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-/** Hujjat tafsiloti (S-37, S-27): sarlavha, qatorlar, to'lovlar, bekor qilish. */
-export function DocumentDetails({ doc }: { doc: Doc }) {
+/**
+ * Hujjat tafsiloti (S-37, S-27): sarlavha, qatorlar, to'lovlar, bog'liq hujjatlar, bekor qilish.
+ * `sale` — savdo tafsiloti (to'langan, avans, qarz).
+ */
+export function DocumentDetails({ doc, sale }: { doc: Doc; sale?: SaleView }) {
   const { t } = useI18n();
   const { can } = useAuth();
   const queryClient = useQueryClient();
@@ -94,6 +182,8 @@ export function DocumentDetails({ doc }: { doc: Doc }) {
 
   const locName = (id: string | null) => locations.find((l) => l.id === id)?.name ?? '—';
   const hasCost = doc.costTotal !== undefined;
+  // Almashtirishda qaytgan va berilgan tovar bitta hujjatda.
+  const hasDirection = doc.type === 'EXCHANGE';
   const canCancel =
     can('document.cancel') &&
     doc.status === 'POSTED' &&
@@ -110,7 +200,9 @@ export function DocumentDetails({ doc }: { doc: Doc }) {
         }
         actions={
           <>
-            {doc.type === 'SALE' && can('sale.view') ? <ReceiptButton documentId={doc.id} /> : null}
+            {RECEIPT_TYPES.includes(doc.type) && can('sale.view') ? (
+              <ReceiptButton documentId={doc.id} />
+            ) : null}
             {doc.type === 'SALE' && doc.status === 'POSTED' && can('return.create') ? (
               <>
                 <Link href={`/sales/${doc.id}/return`}>
@@ -183,6 +275,26 @@ export function DocumentDetails({ doc }: { doc: Doc }) {
               />
             </Row>
           ) : null}
+          {sale ? (
+            <>
+              <Row label={t('sales.paid')}>
+                <MoneyText value={sale.paid} currency={doc.currency} />
+              </Row>
+              {sale.advanceUsed && sale.advanceUsed !== '0.00' ? (
+                <Row label={t('sales.advanceUsed')}>
+                  <MoneyText value={sale.advanceUsed} currency={doc.currency} />
+                </Row>
+              ) : null}
+              <Row label={t('sales.debt')}>
+                <MoneyText value={sale.debt} currency={doc.currency} />
+              </Row>
+              {sale.profit !== undefined ? (
+                <Row label={t('customers.profit')}>
+                  <MoneyText value={sale.profit} currency={doc.currency} />
+                </Row>
+              ) : null}
+            </>
+          ) : null}
           {doc.dueDate ? <Row label={t('documents.dueDate')}>{formatDate(doc.dueDate)}</Row> : null}
           {doc.expenseKind ? (
             <Row label={t('warehouse.expenseKind')}>
@@ -209,6 +321,18 @@ export function DocumentDetails({ doc }: { doc: Doc }) {
               <DocLink id={doc.reversedById} />
             </Row>
           ) : null}
+          {doc.relatedDocuments.length ? (
+            <Row label={t('documents.relatedDocuments')}>
+              <span className="flex flex-col">
+                {doc.relatedDocuments.map((r) => (
+                  <span key={r.id}>
+                    {t(`enums.documentType.${r.type}`)} <DocLink id={r.id} number={r.number} />
+                    {r.status === 'CANCELLED' ? ` (${t('enums.documentStatus.CANCELLED')})` : ''}
+                  </span>
+                ))}
+              </span>
+            </Row>
+          ) : null}
           {doc.note ? <Row label={t('common.note')}>{doc.note}</Row> : null}
         </dl>
       </Card>
@@ -221,6 +345,7 @@ export function DocumentDetails({ doc }: { doc: Doc }) {
                 <Th>{t('common.product')}</Th>
                 <Th>{t('warehouse.mode')}</Th>
                 <Th>{t('common.size')}</Th>
+                {hasDirection ? <Th>{t('documents.direction')}</Th> : null}
                 <Th className="text-right">{t('common.quantity')}</Th>
                 <Th className="text-right">{t('documents.listPrice')}</Th>
                 <Th className="text-right">{t('documents.unitPrice')}</Th>
@@ -235,6 +360,9 @@ export function DocumentDetails({ doc }: { doc: Doc }) {
                   <Td className="whitespace-normal">{productLabel(products.get(l.productId))}</Td>
                   <Td>{t(`enums.lineMode.${l.mode}`)}</Td>
                   <Td>{l.size || '—'}</Td>
+                  {hasDirection ? (
+                    <Td>{t(l.isIncoming ? 'documents.incoming' : 'documents.outgoing')}</Td>
+                  ) : null}
                   <Td className="text-right tabular-nums">{l.quantity}</Td>
                   <Td className="text-right">
                     <MoneyText value={l.listPrice} currency={doc.currency} />

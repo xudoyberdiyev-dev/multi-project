@@ -3,8 +3,8 @@ import { api } from './browser';
 import type * as T from './types';
 
 /**
- * Barcha endpointlar — bitta joyda (06-api-spetsifikatsiyasi.md). Yo'llar `/api/v1` siz.
- * `@assumed` — backend hali tayyor emas, shakl taxminiy (types.ts ga qarang).
+ * Barcha endpointlar — bitta joyda (06-api-spetsifikatsiyasi.md, docs/sprint-1..5.md).
+ * Yo'llar `/api/v1` siz; brauzer ularni BFF (`/api/bff/*`) orqali chaqiradi.
  */
 
 const id = (v: string) => encodeURIComponent(v);
@@ -29,16 +29,17 @@ export const meApi = {
 
 // ── Bosh sahifa ──
 export const dashboardApi = {
-  /** @assumed */
   get: () => api().get<T.Dashboard>('dashboard'),
   rate: () => api().get<T.ExchangeRate>('exchange-rates/latest'),
 };
 
 export const notificationsApi = {
-  /** @assumed */
-  list: (query?: T.PageQuery) => api().get<T.Page<T.Notification>>('notifications', q(query)),
-  /** @assumed */
+  list: (query?: T.NotificationListQuery) =>
+    api().get<T.Page<T.Notification>>('notifications', q(query)),
+  unreadCount: () => api().get<{ count: number }>('notifications/unread-count'),
+  /** 204. */
   read: (nid: string) => api().post<void>(`notifications/${id(nid)}/read`),
+  readAll: () => api().post<{ updated: number }>('notifications/read-all'),
 };
 
 // ── Katalog ──
@@ -68,7 +69,7 @@ export const catalogApi = {
     api().patch<T.Product>(`products/${id(pid)}`, body),
   setPrices: (pid: string, body: T.ProductPricesInput) =>
     api().put<T.Product>(`products/${id(pid)}/prices`, body),
-  /** @assumed multipart `file` maydoni. */
+  /** multipart `file` (PNG/JPEG/WebP, ≤ 5 MB); javob — `imageFileId` bilan tovar. */
   uploadImage: (pid: string, file: File) => {
     const form = new FormData();
     form.set('file', file);
@@ -102,7 +103,6 @@ export const warehouseApi = {
     api().post<T.DocumentView>('write-offs', body, { idempotencyKey: key }),
   expense: (body: T.ExpenseInput, key: string) =>
     api().post<T.DocumentView>('expenses', body, { idempotencyKey: key }),
-  /** @assumed */
   purchaseReturn: (body: T.PurchaseReturnInput, key: string) =>
     api().post<T.DocumentView>('purchase-returns', body, { idempotencyKey: key }),
 };
@@ -113,55 +113,69 @@ export const documentsApi = {
   get: (did: string) => api().get<T.DocumentView>(`documents/${id(did)}`),
   cancel: (did: string, note: string, key: string) =>
     api().post<T.DocumentView>(`documents/${id(did)}/cancel`, { note }, { idempotencyKey: key }),
-  /** @assumed application/pdf */
-  receipt: (did: string) =>
-    api().request<Blob>('GET', `documents/${id(did)}/receipt`, { raw: true }),
+  /** application/pdf: savdo, qaytarish, almashtirish, mijoz to'lovi. */
+  receipt: (did: string, format: T.ReceiptFormat = '80', locale?: T.Locale) =>
+    api().request<Blob>('GET', `documents/${id(did)}/receipt`, {
+      raw: true,
+      query: { format, locale },
+    }),
 };
 
-// ── Savdo (@assumed, Sprint 3) ──
+// ── Savdo ──
 export const salesApi = {
   list: (query?: T.SaleListQuery) => api().get<T.Page<T.SaleSummary>>('sales', q(query)),
-  get: (sid: string) => api().get<T.DocumentView>(`sales/${id(sid)}`),
+  get: (sid: string) => api().get<T.SaleView>(`sales/${id(sid)}`),
   preview: (body: T.SaleInput, signal?: AbortSignal) =>
     api().request<T.SalePreview>('POST', 'sales/preview', { body, signal }),
   create: (body: T.SaleInput, key: string) =>
-    api().post<T.DocumentView>('sales', body, { idempotencyKey: key }),
+    api().post<T.SaleView>('sales', body, { idempotencyKey: key }),
   saleReturn: (body: T.SaleReturnInput, key: string) =>
     api().post<T.DocumentView>('sale-returns', body, { idempotencyKey: key }),
   exchange: (body: T.ExchangeInput, key: string) =>
     api().post<T.DocumentView>('exchanges', body, { idempotencyKey: key }),
 };
 
-// ── Mijozlar (@assumed, Sprint 4) ──
+// ── Mijozlar ──
 export const customersApi = {
   list: (query?: T.CustomerListQuery) => api().get<T.Page<T.Customer>>('customers', q(query)),
   get: (cid: string) => api().get<T.CustomerDetail>(`customers/${id(cid)}`),
-  create: (body: T.CustomerInput) => api().post<T.CustomerDetail>('customers', body),
+  /** Qisqa shakl (`totals` siz) — kartochkani qayta o'qing. */
+  create: (body: T.CustomerInput) => api().post<T.Customer>('customers', body),
   update: (cid: string, body: Partial<T.CustomerInput>) =>
-    api().patch<T.CustomerDetail>(`customers/${id(cid)}`, body),
+    api().patch<T.Customer>(`customers/${id(cid)}`, body),
   ledger: (cid: string, query?: T.PageQuery) =>
     api().get<T.Page<T.LedgerEntry>>(`customers/${id(cid)}/ledger`, q(query)),
+  /** Barcha hujjatlar lentasi (naqd savdo ham) — FR-MIJ-09. */
+  timeline: (cid: string, query?: T.PageQuery) =>
+    api().get<T.Page<T.TimelineItem>>(`customers/${id(cid)}/timeline`, q(query)),
   payment: (body: T.CustomerPaymentInput, key: string) =>
     api().post<T.DocumentView>('customer-payments', body, { idempotencyKey: key }),
   adjustDebt: (body: T.DebtAdjustmentInput, key: string) =>
     api().post<T.DocumentView>('debt-adjustments', body, { idempotencyKey: key }),
-  sendSms: (cid: string) => api().post<void>(`customers/${id(cid)}/sms`, {}),
+  /** Qarzi bor har valyuta uchun bitta SMS (yoki faqat `currency`). */
+  sendSms: (cid: string, currency?: T.Currency) =>
+    api().post<T.SmsMessage[]>(`customers/${id(cid)}/sms`, currency ? { currency } : {}),
+  smsHistory: (cid: string, query?: T.PageQuery) =>
+    api().get<T.Page<T.SmsMessage>>(`customers/${id(cid)}/sms`, q(query)),
 };
 
 // ── Yetkazib beruvchilar ──
 export const suppliersApi = {
   list: (query?: T.PageQuery & { q?: string }) =>
     api().get<T.Page<T.Supplier>>('suppliers', q(query)),
-  get: (sid: string) => api().get<T.SupplierDetail>(`suppliers/${id(sid)}`),
+  get: (sid: string) => api().get<T.SupplierCard>(`suppliers/${id(sid)}`),
   create: (body: T.SupplierInput) => api().post<T.SupplierDetail>('suppliers', body),
   update: (sid: string, body: Partial<T.SupplierInput>) =>
     api().patch<T.SupplierDetail>(`suppliers/${id(sid)}`, body),
-  /** @assumed */
+  ledger: (sid: string, query?: T.PageQuery) =>
+    api().get<T.Page<T.LedgerEntry>>(`suppliers/${id(sid)}/ledger`, q(query)),
+  timeline: (sid: string, query?: T.PageQuery) =>
+    api().get<T.Page<T.TimelineItem>>(`suppliers/${id(sid)}/timeline`, q(query)),
   payment: (body: T.SupplierPaymentInput, key: string) =>
     api().post<T.DocumentView>('supplier-payments', body, { idempotencyKey: key }),
 };
 
-// ── Hisobotlar, sozlamalar, import, audit (@assumed, Sprint 5) ──
+// ── Hisobotlar, sozlamalar, import, audit ──
 export const reportsApi = {
   get: (name: T.ReportName, query: T.ReportQuery) =>
     api().get<T.Report>(`reports/${id(name)}`, q(query)),
@@ -180,6 +194,13 @@ export const settingsApi = {
 };
 
 export const importsApi = {
+  list: (query?: T.PageQuery) => api().get<T.Page<T.ImportJob>>('imports', q(query)),
+  /** Shablon fayli (xlsx — uchala bo'lim, csv — bitta bo'lim). */
+  template: (format: T.ImportTemplateFormat, section?: T.ImportSection) =>
+    api().request<Blob>('GET', 'imports/template', {
+      raw: true,
+      query: { format, section: format === 'csv' ? section : undefined },
+    }),
   upload: (file: File) => {
     const form = new FormData();
     form.set('file', file);

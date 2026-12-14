@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ErrorBox, SuccessBox } from '@/components/common';
-import { Button, Card, Field, PageHeader, Spinner, Textarea } from '@/components/ui';
+import { Alert, Button, Card, Field, PageHeader, Spinner, Textarea } from '@/components/ui';
 import { settingsApi } from '@/lib/api/endpoints';
 import type { SmsTemplate } from '@/lib/api/types';
 import { useI18n } from '@/lib/i18n';
@@ -43,10 +43,19 @@ function TemplateForm({ template }: { template: SmsTemplate }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
-  const vars = template.variables?.length ? template.variables : DEFAULT_VARS;
+  // API o'zgaruvchilarni qavssiz beradi (`name`) — matnda `{name}` ko'rinishida.
+  const vars = template.variables.length
+    ? template.variables.map((v) => (v.startsWith('{') ? v : `{${v}}`))
+    : DEFAULT_VARS;
   return (
     <Card>
       <div className="flex flex-col gap-3">
+        {template.provider === 'log' ? (
+          <Alert tone="amber">{t('settings.smsProviderLog')}</Alert>
+        ) : null}
+        {template.isDefault ? (
+          <p className="text-xs text-slate-500">{t('settings.smsIsDefault')}</p>
+        ) : null}
         <Field
           label={t('settings.smsText')}
           hint={t('settings.smsVariables', { vars: vars.join(', ') })}

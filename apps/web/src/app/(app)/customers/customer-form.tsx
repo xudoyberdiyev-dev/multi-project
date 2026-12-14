@@ -49,7 +49,8 @@ export function CustomerForm({ customer }: { customer?: CustomerDetail }) {
     (input: CustomerInput) =>
       customer ? customersApi.update(customer.id, input) : customersApi.create(input),
     (saved) => {
-      queryClient.setQueryData(qk.customer(saved.id), saved);
+      // POST/PATCH qisqa shaklni qaytaradi (totals, overdue yo'q) — kartochka qayta o'qiladi.
+      void queryClient.invalidateQueries({ queryKey: qk.customer(saved.id) });
       void queryClient.invalidateQueries({ queryKey: ['customers'] });
       router.push(`/customers/${saved.id}`);
     },

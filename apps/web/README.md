@@ -37,6 +37,7 @@ Repoda hech qanday maxfiy qiymat yo'q. `.env*.local` fayllari git'ga kirmaydi.
 | `npm run test:web` | `npm run test` | Vitest + Testing Library |
 | — | `npm run format` | Prettier bilan formatlash |
 | — | `npm run i18n:cyrl` | `uz-Latn.json` dan `uz-Cyrl.json` ni qayta yaratish |
+| — | `npm run smoke` | Lokal API + `next start` ga qarshi BFF smoke (`docs/web-panel.md` §10) |
 
 `uz-Latn.json` o'zgarsa, `npm run i18n:cyrl` ni ishga tushirib, yaratilgan `uz-Cyrl.json` ni ham
 commit qiling — test ikki fayl mosligini tekshiradi.

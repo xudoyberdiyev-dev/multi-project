@@ -187,7 +187,20 @@
     "RATE_UNAVAILABLE": "Valyuta kursi mavjud emas",
     "stockLine": "{product}, o'lcham {size}: kerak {requested}, bor {available}",
     "lineIndex": "{line}-qator",
-    "loginFailed": "Telefon yoki parol noto'g'ri"
+    "loginFailed": "Telefon yoki parol noto'g'ri",
+    "IDEMPOTENCY_KEY_REUSED": "So'rov kaliti boshqa so'rovda ishlatilgan. Sahifani yangilab, qayta yuboring.",
+    "PACK_OPEN_REQUIRED": "Qadoq ochish kerak — qadoq ochishni tasdiqlang",
+    "HALF_PACK_INVALID": "Yarim qadoq tarkibi qadoqqa mos emas",
+    "HAS_DEPENDENT_DOCUMENTS": "Hujjatga bog'liq hujjatlar bor (qaytarish, almashtirish, brak) — avval ularni bekor qiling",
+    "NO_DEBT": "Mijozning qarzi yo'q, qarz SMS'i yuborilmaydi",
+    "IMPORT_ALREADY_APPLIED": "Import allaqachon qo'llangan yoki bekor qilingan",
+    "SMS_SEND_FAILED": "SMS provayder xabarni qabul qilmadi. Keyinroq qayta urinib ko'ring.",
+    "METHOD_NOT_ALLOWED": "Bu amal qo'llab-quvvatlanmaydi",
+    "UNSUPPORTED_MEDIA_TYPE": "Fayl yoki ma'lumot turi qo'llab-quvvatlanmaydi",
+    "returnLine": "{line}-qator, o'lcham {size}: qaytarish {requested}, mumkin {available}",
+    "packOpenLine": "{product}: {packs} ta qadoq ochiladi",
+    "overpaymentLine": "Qarz {debt} {currency}, to'lov {amount} {currency}",
+    "dependentLine": "Bog'liq hujjat № {number}"
   },
   "duplicate": {
     "title": "Telefon takrorlanmoqda",
@@ -278,7 +291,6 @@
       "RATE_STALE": "Kurs eskirgan"
     },
     "importStatus": {
-      "UPLOADED": "Yuklandi",
       "VALIDATED": "Tekshirildi",
       "APPLIED": "Qo'llandi",
       "ROLLED_BACK": "Bekor qilindi",
@@ -287,6 +299,11 @@
     "locale": {
       "UZ_LATN": "O'zbekcha (lotin)",
       "UZ_CYRL": "Ўзбекча (кирилл)"
+    },
+    "smsStatus": {
+      "QUEUED": "Navbatda",
+      "SENT": "Yuborildi",
+      "FAILED": "Xato"
     }
   },
   "rate": {
@@ -315,7 +332,13 @@
     "title": "Xabarnomalar",
     "markRead": "O'qildi",
     "empty": "Yangi eslatma yo'q",
-    "unread": "Yangi"
+    "unread": "Yangi",
+    "lowStockText": "{count} ta tovar kam qoldiqda",
+    "markAllRead": "Hammasini o'qilgan deb belgilash",
+    "overdueText": "{count} ta mijozning qarz muddati o'tgan",
+    "rateMissingText": "Bugungi kurs olinmadi",
+    "rateStaleText": "Kurs yangilanmagan: {date} sanadagi {rate} ishlatilmoqda",
+    "unreadCount": "{count} ta o'qilmagan eslatma"
   },
   "catalog": {
     "productsTitle": "Modellar",
@@ -442,7 +465,17 @@
     "discount": "Chegirma",
     "costAmount": "Tannarx",
     "counterparty": "Kontragent",
-    "dueDate": "To'lov muddati"
+    "dueDate": "To'lov muddati",
+    "direction": "Yo'nalish",
+    "incoming": "Qaytdi",
+    "outgoing": "Berildi",
+    "receiptFormat": "Chek formati",
+    "receiptFormats": {
+      "80": "80 mm",
+      "58": "58 mm",
+      "a4": "A4"
+    },
+    "relatedDocuments": "Bog'liq hujjatlar"
   },
   "sales": {
     "listTitle": "Savdolar",
@@ -505,7 +538,10 @@
     "newGoods": "Yangi tovarlar",
     "exchangeHint": "Almashtirish faqat bir xil narxdagi tovarga",
     "exchangeSubmit": "Almashtirishni tasdiqlash",
-    "kindDefaultLocation": "Ulgurji — ombor, chakana — do'kon odatiy"
+    "kindDefaultLocation": "Ulgurji — ombor, chakana — do'kon odatiy",
+    "defective": "Brak",
+    "defectiveHint": "Brak belgilangan juftlar qoldiqqa qaytmaydi — brak hujjati yoziladi",
+    "halfPackOpeningLine": "{product}, yarim qadoq: {count} ta qadoq ochiladi"
   },
   "customers": {
     "title": "Mijozlar",
@@ -535,10 +571,18 @@
     "adjustConfirm": "Qarz {amount} ga o'zgaradi. Bu hujjat tarixda saqlanadi. Davom etasizmi?",
     "sms": "SMS yuborish",
     "smsConfirm": "Mijozga qarz haqida SMS yuborilsinmi?",
-    "smsSent": "SMS navbatga qo'yildi",
+    "smsSent": "SMS yuborildi: {count} ta",
     "paymentDone": "To'lov qabul qilindi",
     "adjustDone": "Qarz tuzatildi",
-    "pickCustomer": "Mijozni tanlang"
+    "pickCustomer": "Mijozni tanlang",
+    "adjustDueHint": "Qarz oshirilsa — to'lov muddati (ixtiyoriy)",
+    "oldestDueDate": "Eng eski muddat",
+    "returnsTotal": "Qaytarishlar",
+    "smsEmpty": "SMS yuborilmagan",
+    "smsHistory": "SMS tarixi",
+    "smsText": "Matn",
+    "smsAuto": "Avtomatik",
+    "smsManual": "Qo'lda"
   },
   "suppliers": {
     "title": "Yetkazib beruvchilar",
@@ -551,7 +595,15 @@
     "paymentDone": "To'lov saqlandi",
     "return": "Qaytarish",
     "returnTitle": "Yetkazib beruvchiga qaytarish — {name}",
-    "returnDone": "Qaytarish saqlandi"
+    "returnDone": "Qaytarish saqlandi",
+    "anyPurchase": "Kirimni tanlang (ixtiyoriy)",
+    "debtChange": "Qarz o'zgarishi",
+    "paymentsTotal": "Alohida to'lovlar",
+    "purchasesTotal": "Kirimlar",
+    "refund": "Qaytarilgan pul",
+    "refundHint": "Yetkazib beruvchi pulni qaytarsa — usul va summani kiriting. Aks holda qarzimiz kamayadi.",
+    "returnsTotal": "Qaytarishlar",
+    "totals": "Jami aylanma"
   },
   "reports": {
     "title": "Hisobotlar",
@@ -572,7 +624,12 @@
     "month": "Oy",
     "show": "Ko'rsatish",
     "totals": "Jami",
-    "noRows": "Tanlangan davrda ma'lumot yo'q"
+    "noRows": "Tanlangan davrda ma'lumot yo'q",
+    "limit": "Nechta",
+    "overdueOnly": "Faqat muddati o'tganlar",
+    "sort": "Saralash",
+    "sortProfit": "Foyda bo'yicha",
+    "sortVolume": "Hajm bo'yicha"
   },
   "import": {
     "title": "Boshlang'ich qoldiq importi",
@@ -596,7 +653,27 @@
     "applied": "Import qo'llandi",
     "rolledBack": "Import bekor qilindi",
     "openJob": "Avvalgi importni ochish (ID)",
-    "fixErrors": "Xatolarni faylda tuzatib, qayta yuklang"
+    "fixErrors": "Xatolarni faylda tuzatib, qayta yuklang",
+    "customerAdvance": "Mijozlar avansi",
+    "customerDebt": "Mijozlar qarzi",
+    "fullPacks": "To'liq qadoqlar: {count}",
+    "history": "Importlar tarixi",
+    "historyEmpty": "Hali import qilinmagan",
+    "newCounterparties": "Yangi kontragentlar",
+    "newCounterpartiesValue": "Mijozlar: {customers}, yetkazib beruvchilar: {suppliers}",
+    "rowsBySection": "Jami {total} qator: qoldiq {stock}, mijozlar {customers}, yetkazib beruvchilar {suppliers}",
+    "sheet": "Varaq",
+    "stockValue": "Qoldiq qiymati",
+    "supplierDebt": "Yetkazib beruvchilarga qarz",
+    "templateCsv": "CSV shablon: {section}",
+    "templateXlsx": "Excel shablon (barcha varaqlar)",
+    "templates": "Shablonlar",
+    "templatesHint": "Shablonni yuklab oling, to'ldiring va shu yerga yuklang. Fayl yuklanganda darhol tekshiriladi.",
+    "sections": {
+      "stock": "qoldiq",
+      "customers": "mijozlar",
+      "suppliers": "yetkazib beruvchilar"
+    }
   },
   "audit": {
     "title": "Audit jurnali",
@@ -623,7 +700,9 @@
     "language": "Interfeys tili",
     "changePassword": "Parolni o'zgartirish",
     "oldPassword": "Eski parol",
-    "passwordChanged": "Parol o'zgartirildi. Boshqa qurilmalarda qayta kirish kerak bo'ladi."
+    "passwordChanged": "Parol o'zgartirildi. Boshqa qurilmalarda qayta kirish kerak bo'ladi.",
+    "smsIsDefault": "Standart shablon ishlatilmoqda",
+    "smsProviderLog": "SMS provayder ulanmagan: xabarlar faqat jurnalga yoziladi, mijozga yetib bormaydi"
   },
   "notFound": {
     "title": "Sahifa topilmadi"

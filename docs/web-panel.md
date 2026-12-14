@@ -100,7 +100,7 @@ O'zbek lotin (asosiy) va kirill (FR-TIZ-08). Hamma matn `src/messages/uz-Latn.js
 | S-11 | Xabarnomalar | `/notifications` | tayyor |
 | S-20 | Savdolar ro'yxati | `/sales` | tayyor |
 | S-21…S-25 | Tezkor savdo: tur, joy, mijoz, valyuta; qidiruv yoki kategoriya; to'liq/yarim qadoq (o'lcham tanlovi)/juft/dona; chegirma; har o'zgarishda preview; qadoq ochish tasdig'i; to'lovni usullarga bo'lish, qarz, muddat, avans | `/sales/new` | tayyor |
-| S-26 | Chek | savdo va hujjat sahifalarida "Chek (PDF)" | PDF ochish; printer/Telegram yo'q |
+| S-26 | Chek | savdo, qaytarish, almashtirish va to'lov sahifalarida "Chek (PDF)", format 80/58 mm yoki A4 | PDF ochish; printer/Telegram yo'q |
 | S-27 | Savdo tafsiloti (+ bekor qilish) | `/sales/[id]` | tayyor |
 | S-28 | Qaytarish | `/sales/[id]/return` | tayyor |
 | S-29 | Almashtirish | `/sales/[id]/exchange` | tayyor |
@@ -137,37 +137,35 @@ O'zbek lotin (asosiy) va kirill (FR-TIZ-08). Hamma matn `src/messages/uz-Latn.js
 | S-90 | Import: yuklash, natija/xatolar, qo'llash, bekor qilish | `/import` | tayyor |
 | S-91 | Audit jurnali | `/audit` | tayyor |
 
-## 7. Taxmin qilingan endpointlar
+## 7. Backend shartnomasi (Sprint 3–5)
 
-Sprint 1–2 endpointlari (auth, me, kategoriya/belgi/brend/qadoq/model/narx, joylar, kurs, qoldiq,
-kirim, qadoq ochish, ko'chirish, brak, xarajat, yetkazib beruvchilar, hujjatlar) backend kodidan
-olingan. Quyidagilar hali yozilmagan (Sprint 3–5) yoki shakli hujjatda aniq emas — `types.ts` da
-`@assumed` bilan belgilangan:
+`types.ts`/`endpoints.ts` backend kodidan (`apps/api/src`, docs/sprint-3…5.md) olingan, `@assumed`
+belgilari yo'q. Panel uchun muhim joylar:
 
-| Endpoint | Taxmin |
+| Endpoint | Shartnoma (qisqa) |
 | --- | --- |
-| `PUT /products/{id}/image` | multipart, maydon nomi `file`; javob — yangilangan `Product` |
-| `GET /documents/{id}/receipt` | `application/pdf` qaytaradi |
-| `GET /dashboard` | `{date, salesToday[{currency,total,count}], profitToday?[{currency,amount}], cashBalances[{method,currency,amount}], overdueDebts{count, totals[{currency,amount}]}, lowStockCount, rate}` |
-| `GET /notifications`, `POST /notifications/{id}/read` | sahifa `{items,nextCursor}`; qator `{id, type: OVERDUE_DEBT\|LOW_STOCK\|RATE_STALE, payload, readAt, createdAt}` |
-| `POST /sales/preview` | so'rov `POST /sales` bilan bir xil; javob `{currency, rate, subtotal, discountTotal, total, lines[{lineIndex, productId, mode, size, quantity, listPrice, unitPrice, discountAmount, amount, belowCost}], advanceAvailable, advanceUsed, paid, debt, belowCost, packOpenings[{productId, count, sizes?}], shortages[{lineIndex, productId, size, requested, available}]}` |
-| `POST /sales` | `{saleKind, locationId, customerId?, currency, lines[{productId, mode, quantity, size?, lineGroup?, discountAmount?}], discountTotal?, payments[{method, currency, amount}], dueDate?, note?, confirmPackOpen?}`; yarim qadoq — har o'lcham alohida qator, bir xil `lineGroup`; javob `DocumentView` |
-| `GET /sales`, `GET /sales/{id}` | `DocumentSummary` + `saleKind, locationId`; filtr `from, to, customerId, saleKind`; tafsilot — `DocumentView` (+ `saleKind`, `dueDate`) |
-| `POST /sale-returns` | `{saleId, lines[{sourceLineId, quantity, size?}], payments?, note?}` |
-| `POST /exchanges` | `{saleId, returnLines[{sourceLineId, quantity, size?}], newLines[SaleLine], note?}` |
-| `GET /customers`, `GET /customers/{id}` | `{id, name, phone, type, note, smsMode, defaultDueDays, isActive, createdAt, balances[{currency, debt, advance, overdueDebt?}]}`; tafsilotda `totals[{currency, salesTotal, profit?}]`; filtr `q, type, sort=name\|debt` |
-| `POST /customers`, `PATCH /customers/{id}` | `{name, phone?, type, note?, smsMode?, defaultDueDays?, isActive?, confirmDuplicate?}` |
-| `GET /customers/{id}/ledger` | sahifa; qator `{id, documentId, documentType, documentNumber, kind: DEBT\|ADVANCE, currency, amount (ishorali), dueDate, paidCurrency, paidAmount, conversionRate, createdAt}` |
-| `POST /customer-payments` | `{customerId, currency (qaysi qarz), payments[{method, currency, amount}], note?}` — to'lov valyutasi boshqa bo'lishi mumkin |
-| `POST /debt-adjustments` | `{customerId, currency, amount (ishorali), note}` |
-| `POST /customers/{id}/sms` | bo'sh tana, matn serverda shablondan |
-| `POST /supplier-payments` | `{supplierId, currency, payments[{method, currency, amount}], note?}` |
-| `POST /purchase-returns` | `{supplierId, locationId, relatedDocId?, lines[{productId, mode, quantity, size?}], note?}` |
-| `GET /reports/{name}` | `?currency&from&to&locationId&groupBy&saleKind`; javob `{name, currency, from, to, columns[{key, title, type: text\|number\|money\|date\|currency}], rows[], totals?}` (umumiy jadval) |
-| `GET/PATCH /company`, `PUT /company/logo` | `{id, name, phone, address, logoFileId, logoUrl?}`; logo — multipart `file` |
-| `GET/PUT /settings/sms-template` | `{text, variables?, updatedAt?}`; PUT tanasi `{text}` |
-| `POST /imports`, `GET /imports/{id}`, `POST /imports/{id}/apply`, `POST /imports/{id}/rollback` | multipart `file`; javob `{id, status: UPLOADED\|VALIDATED\|APPLIED\|ROLLED_BACK\|FAILED, summary{rows, products, totalUnits}, errors[{row, field, message}], preview?[], openingDocumentId, createdAt}` |
-| `GET /audit-logs` | sahifa; filtr `from, to, action, entityType`; qator `{id, userId, userName?, action, entityType, entityId, payload, createdAt}` |
+| `POST /sales/preview`, `POST /sales` | `{saleKind, locationId?, customerId?, currency, lines[{productId, mode, quantity?, size?, items?, discount?}], discount?, payments?, dueDate?, allowPackOpening?, note?}`. Yarim qadoq — **bitta** qator, `items[{size, quantity}]`, `quantity` yo'q. To'lovlar faqat savdo valyutasida. Preview: `{…summalar, saleDiscount, discountTotal, paid, advanceAvailable, advanceUsed, amountDue, debt, customerRequired, lines[{lineIndex, …, inStock, belowCost}], belowCostLines, packOpenings[{lineIndex, productId, mode, size, packs, requiresConfirmation, allowed}], shortages[], ok}` — `lineIndex` = savat indeksi; yarim qadoq ochilishi tasdiqsiz, juft sotuvida `requiresConfirmation`. Preview ham `PAYMENT_MISMATCH`, `DISCOUNT_FORBIDDEN` da 409 beradi. `POST /sales` → `SaleView` (`paid, advanceUsed, debt, saleDiscount, packOpenings[{id, number, status}], receipt`); qadoq ochish tasdiqlanmasa 409 `PACK_OPEN_REQUIRED` / `PACK_OPEN_FORBIDDEN` |
+| `GET /sales`, `GET /sales/{id}` | filtr `from, to, saleKind, customerId, locationId, status`; qator `{…, customerName, profit?}`; tafsilot `SaleView` (bog'liq qaytarish/almashtirishlar — `GET /documents/{id}` dagi `relatedDocuments`) |
+| `GET /documents/{id}` | `DocumentView` + `saleKind, dueDate, ledger[], relatedDocuments[{id, type, number, status}]`; qatorlarda `sourceLineId, isIncoming` |
+| `POST /sale-returns`, `POST /exchanges` | qator `{sourceLineId, quantity, size?, defective?}` (brak — qoldiqqa qaytmaydi); qaytarish `+payments?, locationId?`; almashtirish `{saleId, returnLines, newLines (chegirmasiz), allowPackOpening?, locationId?, note?}`; ortiqcha qaytarish — 409 `RETURN_EXCEEDS_SALE` (`errors[]` qatorlar bilan) |
+| `POST /purchase-returns` | `+payments?` (yetkazib beruvchi qaytargan pul) |
+| `GET /customers`, `GET /customers/{id}` | `balances[{currency, debt, advance, overdueDebt, oldestDueDate}]`; kartochkada `totals[{currency, salesTotal, returnsTotal, profit?}]` (`profit` — `cost.view` bilan); `sort=name\|debt`. `POST/PATCH` qisqa shaklni qaytaradi — panel kartochkani qayta o'qiydi |
+| `GET /customers/{id}/timeline`, `GET /suppliers/{id}/timeline` | barcha hujjatlar lentasi (naqd savdo ham, FR-MIJ-09): `{documentId, type, number, status, documentDate, currency, total, relatedDocId, reversalOfId, debtChange[], advanceChange[], payments[], note}`; `…/ledger` qatorlarida `documentStatus` |
+| `GET /suppliers/{id}` | `+totals[{currency, purchasesTotal, returnsTotal, paymentsTotal}]` |
+| `POST /customer-payments` | `{customerId, currency (qarz valyutasi), payments[{method, currency, amount}]}` — to'lov boshqa valyutada, hujjat kursi bilan |
+| `POST /debt-adjustments` | `+dueDate?` (musbat tuzatish); sabab bo'lmasa 409 `NOTE_REQUIRED` |
+| `GET /reports/{name}` | `currency` (standart UZS), `from, to, locationId, productId, groupBy (day\|week\|month), saleKind, overdueOnly, sort (volume\|profit), limit (1…100)`; javob `{name, currency, from, to, groupBy, columns, rows, totals}`. Har hisobot o'z filtrlarini oladi (`lib/reports.ts`) |
+| `GET /notifications/unread-count`, `POST /notifications/read-all`, `POST /notifications/{id}/read` (204) | menyuda badge (60 s da yangilanadi); payload: OVERDUE_DEBT `{count, totals[], customers[]}`, LOW_STOCK `{count, items[]}`, RATE_STALE `{rateDate, rate}` |
+| `GET /documents/{id}/receipt?format=58\|80\|a4&locale=` | SALE, SALE_RETURN, EXCHANGE, CUSTOMER_PAYMENT uchun PDF (boshqasi 400); format tanlovi brauzerda eslab qolinadi |
+| `GET/PUT /settings/sms-template` | `{text, variables (qavssiz nomlar), isDefault, updatedAt, provider}`; `provider: log` — SMS ulanmagan |
+| `POST /customers/{id}/sms`, `GET /customers/{id}/sms` | `{currency?}` → 201 `SmsMessage[]` (qarzli har valyuta uchun); tarix kartochkada |
+| `GET /imports`, `GET /imports/template?format=xlsx\|csv&section=stock\|customers\|suppliers` | ro'yxat va shablonlar; yuklashda darhol tekshiriladi (`UPLOADED` ishlatilmaydi), xatolarda `sheet`; summary — bo'limlar bo'yicha |
+| Fayllar | tovar rasmi `GET /files/{id}` (token) → `/api/bff/files/{id}`; logotip — imzolangan `logoUrl` (`PUBLIC_API_URL` bo'lmasa nisbiy `/api/v1/files/{id}/content?exp&sig`) → `/api/bff/files/{id}/content?…` (`lib/api/files.ts`); BFF so'rov satrini o'zgartirmaydi, cookie bo'lmasa ham ishlaydi |
+
+Xato kodlari (`apps/api/src/common/errors/error-codes.ts`) hammasi `messages/uz-*.json` da
+(`errors.*`); `errors[]` bor kodlar (STOCK_INSUFFICIENT, RETURN_EXCEEDS_SALE, PACK_OPEN_*,
+OVERPAYMENT, HAS_DEPENDENT_DOCUMENTS, HALF_PACK_INVALID, PRICE_MISMATCH, VALIDATION) uchun
+tafsilot satrlari chiqadi (`lib/api/problem.ts`).
 
 ## 8. Qarorlar
 
@@ -176,11 +174,14 @@ olingan. Quyidagilar hali yozilmagan (Sprint 3–5) yoki shakli hujjatda aniq em
   serverdan — mijoz faqat to'lov taqsimotini tekshiradi (to'lovlar + avans + qarz = jami, ortiqcha
   to'lov yo'q, qarz yoki ulgurji savdoda mijoz majburiy). Preview yangilanayotganda tasdiqlash
   tugmasi o'chiq.
-- **Qadoq ochish:** preview `packOpenings` qaytarsa ro'yxat va "Qadoqlarni ochishni tasdiqlayman"
-  belgisi chiqadi (`pack.open` bo'lmasa — taqiq xabari); savat o'zgarsa tasdiq qayta so'raladi.
+- **Qadoq ochish:** preview `packOpenings` ro'yxati ko'rsatiladi; yarim qadoq ochilishi
+  ma'lumot uchun, juft sotuvi (`requiresConfirmation`) uchun "Qadoqlarni ochishni tasdiqlayman"
+  belgisi (`allowPackOpening`) chiqadi (`pack.open` bo'lmasa — taqiq xabari); savat o'zgarsa
+  tasdiq qayta so'raladi. Preview `ok: false` bo'lsa tasdiqlash o'chiq.
 - **Kirim:** qadoqli tovar — to'liq qadoq va qadoq narxi (tarkib standartdan farq qilsa `packItems`),
   donali — o'lcham va dona narxi; to'lov hujjat valyutasida, qolgani yetkazib beruvchiga qarz.
-- **Yetkazib beruvchi tarixi** alohida ledger endpointisiz, mavjud `GET /documents?supplierId=` bilan.
+- **Mijoz va yetkazib beruvchi tarixi** — `…/timeline` (naqd savdo ham ko'rinadi); mijozda SMS tarixi.
+- **Qaytarishda brak** belgisi faqat `writeoff.create` bilan.
 - **Model kartochkasi** `catalog.view` bilan faqat o'qish uchun ochiladi, tahrir `catalog.manage`,
   narxlar `price.manage` bilan.
 - Hujjat yaratilgandan keyin TanStack keshi to'liq yangilanadi (qoldiq, qarz, ro'yxatlar).
@@ -188,9 +189,33 @@ olingan. Quyidagilar hali yozilmagan (Sprint 3–5) yoki shakli hujjatda aniq em
 ## 9. Qolgan ishlar
 
 - S-81 chek va termo-printer sozlamalari, chekni Telegram orqali ulashish (S-26).
-- Sprint 3–5 backend tayyor bo'lgach `types.ts`/`endpoints.ts` dagi `@assumed` shakllarni tekshirish.
 - Hisobotlarni Excel'ga eksport; hisobot ustunlarini maxsus ko'rinishda chiqarish (hozir umumiy jadval).
-- Xabarnomalar soni menyu yonida (badge) va real vaqt yangilanishi.
-- E2E testlar (Playwright) backend bilan.
+- Xabarnomalar real vaqtda (hozir badge 60 s da so'raladi).
+- Brauzer E2E testlari (Playwright); hozircha BFF darajasidagi smoke (§10).
 - `npm audit`: Next.js 15 ichidagi `postcss` bo'yicha ogohlantirish — tuzatish Next 16 da; 15.x talab
   qilingani uchun qoldirildi.
+
+## 10. Lokal smoke (`apps/web/scripts/smoke.mjs`)
+
+BFF orqali to'liq oqim: login → refresh → joy (bo'lmasa yaratiladi) → kategoriya → qadoq
+konfiguratsiyasi → qadoqli tovar → narxlar → tovar rasmi (`/api/bff/files/{id}`) → yetkazib beruvchi,
+mijoz → kirim → savdo preview + savdo (to'liq + yarim qadoq, chegirma, qisman to'lov) → juft
+sotuvi (`PACK_OPEN_REQUIRED` → `allowPackOpening`) → mijoz kartochkasi/lenta → UZS qarzga USD
+to'lov → qaytarish (+ `RETURN_EXCEEDS_SALE`) → savdolar filtri → `reports/sales` → dashboard →
+eslatmalar soni → chek PDF (80/58/A4, kirill; kirim uchun 400) → logotipning imzolangan havolasi
+(cookie siz) → import shablonlari → logout (keyin `me` → 401).
+
+Faqat lokal xizmatlarga (`WEB_URL` faqat localhost). Masalan:
+
+```bash
+createdb -h localhost -U multishop multishop_dev          # vaqtinchalik baza
+export DATABASE_URL=… SEED_COMPANY_NAME=… SEED_OWNER_PHONE=… SEED_OWNER_PASSWORD=… SEED_OWNER_NAME=…
+npm run db:deploy -w apps/api && npm run db:seed -w apps/api
+# internet bo'lmasa CBU kursi olinmaydi — USD qadami uchun kurs qatorini qo'lda kiriting:
+psql … -c "insert into \"ExchangeRate\" (date, currency, rate) values (current_date - 1, 'USD', 12800)"
+npm run build -w apps/api && PORT=3100 DATABASE_URL=… JWT_ACCESS_SECRET=… node apps/api/dist/main.js
+cd apps/web && API_URL=http://localhost:3100 npx next build && API_URL=http://localhost:3100 npx next start -p 3001
+SMOKE_PHONE=<seed telefon> SMOKE_PASSWORD=<seed parol> npm run smoke -w apps/web
+```
+
+Har ishga tushishda yangi nomli yozuvlar yaratadi; tugagach vaqtinchalik bazani o'chiring.

@@ -5,13 +5,20 @@ import { ACCESS_COOKIE, apiBaseUrl, hasCsrfHeader, problem } from '@/lib/server/
 export const dynamic = 'force-dynamic';
 
 const FORWARD_REQUEST_HEADERS = ['content-type', 'accept', 'idempotency-key', 'accept-language'];
-const FORWARD_RESPONSE_HEADERS = ['content-type', 'content-disposition', 'cache-control'];
+const FORWARD_RESPONSE_HEADERS = [
+  'content-type',
+  'content-disposition',
+  'cache-control',
+  'x-content-type-options',
+];
 
 type Ctx = { params: Promise<{ path: string[] }> };
 
 /**
  * BFF proksi: brauzer → /api/bff/<yo'l> → backend /api/v1/<yo'l>.
  * Access token httpOnly cookie'dan olinib `Authorization: Bearer` sifatida qo'shiladi.
+ * Fayllar ham shu yo'ldan: `GET /files/{id}` (token bilan) va ommaviy imzolangan
+ * `GET /files/{id}/content?exp&sig` (`logoUrl`, `lib/api/files.ts`) — so'rov satri o'zgarmaydi.
  */
 async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { path } = await ctx.params;

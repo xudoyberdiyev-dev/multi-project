@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm';
 import { DocLink, ErrorBox, IfCan, MoneyText, SuccessBox } from '@/components/common';
+import { StatusBadge } from '@/components/document-view';
 import { emptyPayment, paymentRowsValid, toPaymentLines } from '@/components/doc-result';
 import { DataTable, useCursorList } from '@/components/list';
 import { CurrencySelect, PaymentsEditor, type PaymentRow } from '@/components/pickers';
@@ -24,7 +25,13 @@ import {
   Th,
 } from '@/components/ui';
 import { customersApi } from '@/lib/api/endpoints';
-import { CURRENCIES, type Currency, type CustomerDetail, type LedgerEntry } from '@/lib/api/types';
+import {
+  CURRENCIES,
+  type Currency,
+  type CustomerDetail,
+  type SmsMessage,
+  type TimelineItem,
+} from '@/lib/api/types';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { formatMoney, isZero, toMoneyString } from '@/lib/money';
@@ -100,6 +107,7 @@ function CustomerCard() {
                     <Th>{t('common.currency')}</Th>
                     <Th className="text-right">{t('common.debt')}</Th>
                     <Th className="text-right">{t('customers.overdue')}</Th>
+                    <Th>{t('customers.oldestDueDate')}</Th>
                     <Th className="text-right">{t('common.advance')}</Th>
                   </tr>
                 </thead>
@@ -121,6 +129,7 @@ function CustomerCard() {
                             '—'
                           )}
                         </Td>
+                        <Td>{b?.oldestDueDate ? formatDate(b.oldestDueDate) : '—'}</Td>
                         <Td className="text-right text-green-700">
                           <MoneyText value={b?.advance ?? '0'} currency={cur} />
                         </Td>
@@ -137,6 +146,12 @@ function CustomerCard() {
                     <dt className="text-slate-500">{t(`enums.currencyName.${x.currency}`)}</dt>
                     <dd>
                       <MoneyText value={x.salesTotal} currency={x.currency} />
+                      {x.returnsTotal && !isZero(x.returnsTotal) ? (
+                        <span className="ml-2 text-xs text-slate-500">
+                          {t('customers.returnsTotal')}:{' '}
+                          <MoneyText value={x.returnsTotal} currency={x.currency} />
+                        </span>
+                      ) : null}
                       {x.profit !== undefined ? (
                         <span className="ml-2 text-xs text-slate-500">
                           {t('customers.profit')}:{' '}
@@ -160,7 +175,10 @@ function CustomerCard() {
             </Card>
           </div>
           <Card title={t('customers.timeline')}>
-            <Ledger customerId={c.id} />
+            <Timeline customerId={c.id} />
+          </Card>
+          <Card title={t('customers.smsHistory')}>
+            <SmsHistory customerId={c.id} />
           </Card>
           {paymentOpen ? (
             <PaymentModal
@@ -186,9 +204,13 @@ function CustomerCard() {
             customerId={c.id}
             open={smsOpen}
             onClose={() => setSmsOpen(false)}
-            onDone={() => {
+            onDone={(messages) => {
               setSmsOpen(false);
-              setNotice(t('customers.smsSent'));
+              setNotice(
+                t('customers.smsSent', {
+                  count: messages.filter((m) => m.status !== 'FAILED').length,
+                }),
+              );
             }}
           />
         </div>
@@ -197,15 +219,21 @@ function CustomerCard() {
   );
 }
 
-function Ledger({ customerId }: { customerId: string }) {
+const signed = (v: string) => (v.startsWith('-') ? 'text-green-700' : 'text-red-700');
+
+/**
+ * FR-MIJ-09: mijozning barcha hujjatlari bitta lentada (GET /customers/{id}/timeline) — naqd savdo,
+ * nasiya, to'lov, qaytarish, tuzatish, bekor qilinganlari ham; qarz/avans o'zgarishi va kassa.
+ */
+function Timeline({ customerId }: { customerId: string }) {
   const { t } = useI18n();
-  const list = useCursorList(['customer-ledger', customerId], (cursor) =>
-    customersApi.ledger(customerId, { cursor, limit: 50 }),
+  const list = useCursorList(['customer-timeline', customerId], (cursor) =>
+    customersApi.timeline(customerId, { cursor, limit: 50 }),
   );
   return (
-    <DataTable<LedgerEntry>
+    <DataTable<TimelineItem>
       rows={list.items}
-      rowKey={(e) => e.id}
+      rowKey={(e) => e.documentId}
       isLoading={list.isLoading}
       error={list.error}
       onRetry={() => void list.refetch()}
@@ -213,45 +241,123 @@ function Ledger({ customerId }: { customerId: string }) {
       loadingMore={list.isFetchingNextPage}
       onLoadMore={() => void list.fetchNextPage()}
       columns={[
-        { key: 'date', title: t('common.date'), render: (e) => formatDateTime(e.createdAt) },
+        { key: 'date', title: t('common.date'), render: (e) => formatDateTime(e.documentDate) },
         {
           key: 'doc',
           title: t('common.number'),
           render: (e) => (
             <span>
-              {t(`enums.documentType.${e.documentType}`)}{' '}
-              <DocLink id={e.documentId} number={e.documentNumber} />
+              {t(`enums.documentType.${e.type}`)} <DocLink id={e.documentId} number={e.number} />
             </span>
           ),
         },
-        { key: 'kind', title: t('common.type'), render: (e) => t(`enums.ledgerKind.${e.kind}`) },
         {
-          key: 'amount',
-          title: t('common.amount'),
+          key: 'status',
+          title: t('common.status'),
+          render: (e) => <StatusBadge status={e.status} />,
+        },
+        {
+          key: 'total',
+          title: t('common.total'),
           className: 'text-right',
-          render: (e) => (
-            <span className={e.amount.startsWith('-') ? 'text-green-700' : 'text-red-700'}>
-              <MoneyText value={e.amount} currency={e.currency} />
-            </span>
-          ),
+          render: (e) => <MoneyText value={e.total} currency={e.currency} />,
+        },
+        {
+          key: 'debt',
+          title: t('common.debt'),
+          className: 'text-right',
+          render: (e) =>
+            e.debtChange.length
+              ? e.debtChange.map((d) => (
+                  <span key={d.currency} className={`block ${signed(d.amount)}`}>
+                    <MoneyText value={d.amount} currency={d.currency} />
+                  </span>
+                ))
+              : '—',
+        },
+        {
+          key: 'advance',
+          title: t('common.advance'),
+          className: 'text-right',
+          render: (e) =>
+            e.advanceChange.length
+              ? e.advanceChange.map((d) => (
+                  <span key={d.currency} className="block">
+                    <MoneyText value={d.amount} currency={d.currency} />
+                  </span>
+                ))
+              : '—',
         },
         {
           key: 'paid',
-          title: t('sales.paid'),
+          title: t('common.payments'),
           className: 'text-right',
           render: (e) =>
-            e.paidCurrency && e.paidAmount ? (
-              <span>
-                <MoneyText value={e.paidAmount} currency={e.paidCurrency} />
-                {e.conversionRate ? (
-                  <span className="ml-1 text-xs text-slate-500">@{e.conversionRate}</span>
-                ) : null}
-              </span>
-            ) : (
-              '—'
-            ),
+            e.payments.length
+              ? e.payments.map((p, i) => (
+                  <span key={i} className="block">
+                    {t(`enums.paymentMethod.${p.method}`)}:{' '}
+                    <MoneyText value={p.amount} currency={p.currency} />
+                  </span>
+                ))
+              : '—',
         },
-        { key: 'due', title: t('documents.dueDate'), render: (e) => formatDate(e.dueDate) || '—' },
+        {
+          key: 'note',
+          title: t('common.note'),
+          className: 'whitespace-normal text-xs text-slate-500',
+          render: (e) => e.note ?? '',
+        },
+      ]}
+    />
+  );
+}
+
+/** Mijozga yuborilgan SMS'lar (GET /customers/{id}/sms). */
+function SmsHistory({ customerId }: { customerId: string }) {
+  const { t } = useI18n();
+  const list = useCursorList(['customer-sms', customerId], (cursor) =>
+    customersApi.smsHistory(customerId, { cursor, limit: 20 }),
+  );
+  return (
+    <DataTable<SmsMessage>
+      rows={list.items}
+      rowKey={(m) => m.id}
+      isLoading={list.isLoading}
+      error={list.error}
+      onRetry={() => void list.refetch()}
+      empty={t('customers.smsEmpty')}
+      hasMore={list.hasNextPage}
+      loadingMore={list.isFetchingNextPage}
+      onLoadMore={() => void list.fetchNextPage()}
+      columns={[
+        { key: 'date', title: t('common.date'), render: (m) => formatDateTime(m.createdAt) },
+        {
+          key: 'status',
+          title: t('common.status'),
+          render: (m) => (
+            <Badge tone={m.status === 'SENT' ? 'green' : m.status === 'FAILED' ? 'red' : 'amber'}>
+              {t(`enums.smsStatus.${m.status}`)}
+            </Badge>
+          ),
+        },
+        {
+          key: 'kind',
+          title: t('common.type'),
+          render: (m) => t(m.isAuto ? 'customers.smsAuto' : 'customers.smsManual'),
+        },
+        { key: 'phone', title: t('common.phone'), render: (m) => m.phone },
+        {
+          key: 'text',
+          title: t('customers.smsText'),
+          className: 'whitespace-normal',
+          render: (m) => (
+            <span>
+              {m.text}
+              {m.error ? <span className="block text-xs text-red-700">{m.error}</span> : null}
+            </span>
+          ),
+        },
       ]}
     />
   );
@@ -352,12 +458,15 @@ function AdjustModal({
   const [currency, setCurrency] = useState<Currency>('UZS');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
+  const [dueDate, setDueDate] = useState('');
   const [confirm, setConfirm] = useState(false);
   const normalized = amount.replace(/\s/g, '').replace(',', '.');
   const valid = SIGNED_MONEY.test(normalized) && !isZero(normalized) && note.trim().length > 0;
   const submit = useDocumentSubmit(
-    (input: { currency: Currency; amount: string; note: string }, key: string) =>
-      customersApi.adjustDebt({ customerId: customer.id, ...input }, key),
+    (
+      input: { currency: Currency; amount: string; note: string; dueDate: string | null },
+      key: string,
+    ) => customersApi.adjustDebt({ customerId: customer.id, ...input }, key),
     () => {
       void queryClient.invalidateQueries();
       onDone();
@@ -367,6 +476,8 @@ function AdjustModal({
     currency,
     amount: valid ? toMoneyString(normalized) : '0.00',
     note: note.trim(),
+    // Muddat faqat qarzni oshiruvchi (musbat) tuzatishda.
+    dueDate: dueDate && !normalized.startsWith('-') ? dueDate : null,
   });
   return (
     <>
@@ -402,6 +513,18 @@ function AdjustModal({
               />
             )}
           </Field>
+          {normalized.startsWith('-') ? null : (
+            <Field label={t('sales.dueDate')} hint={t('customers.adjustDueHint')}>
+              {(fid) => (
+                <Input
+                  id={fid}
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                />
+              )}
+            </Field>
+          )}
           <Field label={t('customers.adjustReason')}>
             {(fid) => (
               <Textarea id={fid} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -439,12 +562,18 @@ function SmsDialog({
   customerId: string;
   open: boolean;
   onClose: () => void;
-  onDone: () => void;
+  onDone: (messages: SmsMessage[]) => void;
 }) {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
   const send = useMutation({
     mutationFn: () => customersApi.sendSms(customerId),
-    onSuccess: onDone,
+    onSuccess: (messages) => {
+      void queryClient.invalidateQueries({ queryKey: ['customer-sms', customerId] });
+      onDone(messages);
+    },
+    // SMS_SEND_FAILED (502) da ham xabar FAILED holatida saqlanadi — tarixni yangilaymiz.
+    onError: () => void queryClient.invalidateQueries({ queryKey: ['customer-sms', customerId] }),
   });
   return (
     <ConfirmDialog

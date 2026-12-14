@@ -1,10 +1,6 @@
 /**
- * API turlari — yagona joy (docs/design/06-api-spetsifikatsiyasi.md, docs/sprint-1.md, docs/sprint-2.md,
- * apps/api/src/** DTO lari).
- *
- * `@assumed` belgisi — backend hali yozilmagan (Sprint 3–5) endpointlar uchun shakl
- * spetsifikatsiya va 04-modullar-va-db.md maydon nomlari bo'yicha taxmin qilingan.
- * Backend tayyor bo'lgach, faqat shu fayl va `endpoints.ts` moslashtiriladi.
+ * API turlari — yagona joy. Manba: backend DTO va mapperlari (`apps/api/src/**`), docs/sprint-1.md …
+ * docs/sprint-5.md. Shakllar Sprint 5 backend kodi bilan solishtirilgan (docs/web-panel.md §7).
  */
 
 export type Money = string;
@@ -23,7 +19,7 @@ export type DocumentStatus = 'POSTED' | 'CANCELLED';
 export type LedgerKind = 'DEBT' | 'ADVANCE';
 export type OpenPackOrigin = 'OPENED' | 'RETURN' | 'OPENING';
 export type NotificationType = 'OVERDUE_DEBT' | 'LOW_STOCK' | 'RATE_STALE';
-export type ImportStatus = 'UPLOADED' | 'VALIDATED' | 'APPLIED' | 'ROLLED_BACK' | 'FAILED';
+export type ImportStatus = 'VALIDATED' | 'APPLIED' | 'ROLLED_BACK' | 'FAILED';
 export type DocumentType =
   | 'OPENING_BALANCE'
   | 'PURCHASE'
@@ -244,8 +240,29 @@ export interface DocumentLineView {
   amount: Money;
   costAmount?: Money;
   batchId: string | null;
-  /** @assumed Sprint 3: yarim qadoq qatorlari guruhi. */
-  lineGroup?: number;
+  /** Qaytarish/almashtirish: asl savdo (yoki almashtirish) qatori. */
+  sourceLineId: string | null;
+  /** Qaytarish/almashtirish: qaytgan tovar (true) yoki berilgan tovar (false). */
+  isIncoming: boolean;
+}
+/** Hujjatdagi qarz/avans harakati (ishorali). */
+export interface DocumentLedgerEntry {
+  id: string;
+  customerId: string | null;
+  supplierId: string | null;
+  kind: LedgerKind;
+  currency: Currency;
+  amount: Money;
+  dueDate: string | null;
+  paidCurrency: Currency | null;
+  paidAmount: Money | null;
+  conversionRate: string | null;
+}
+export interface RelatedDocument {
+  id: string;
+  type: DocumentType;
+  number: string;
+  status: DocumentStatus;
 }
 export interface DocumentSummary {
   id: string;
@@ -275,10 +292,12 @@ export interface DocumentView extends DocumentSummary {
   createdAt: string;
   lines: DocumentLineView[];
   payments: PaymentView[];
-  /** @assumed Sprint 3: savdo hujjatida. */
-  saleKind?: SaleKind | null;
-  /** @assumed Sprint 3: nasiya muddati. */
-  dueDate?: string | null;
+  saleKind: SaleKind | null;
+  /** Nasiya muddati `YYYY-MM-DD`. */
+  dueDate: string | null;
+  ledger: DocumentLedgerEntry[];
+  /** Shu hujjatga bog'langan hujjatlar (qadoq ochish, brak va h.k.). */
+  relatedDocuments: RelatedDocument[];
 }
 export interface DocumentListQuery extends PageQuery {
   type?: DocumentType;
@@ -286,6 +305,16 @@ export interface DocumentListQuery extends PageQuery {
   to?: string;
   supplierId?: string;
 }
+/** GET /documents/{id}/receipt: 58/80 mm lenta yoki A4 nakladnoy. */
+export type ReceiptFormat = '58' | '80' | 'a4';
+export const RECEIPT_FORMATS: ReceiptFormat[] = ['80', '58', 'a4'];
+/** Chek chiqariladigan hujjat turlari. */
+export const RECEIPT_TYPES: DocumentType[] = [
+  'SALE',
+  'SALE_RETURN',
+  'EXCHANGE',
+  'CUSTOMER_PAYMENT',
+];
 
 export interface PurchaseLineInput {
   productId: string;
@@ -346,8 +375,19 @@ export interface Supplier {
   isActive: boolean;
   createdAt: string;
 }
+/** POST/PATCH /suppliers javobi. */
 export interface SupplierDetail extends Supplier {
   balances: Array<{ currency: Currency; debt: Money }>;
+}
+/** GET /suppliers/{id}: kartochka (FR-XAR-11). */
+export interface SupplierCard extends SupplierDetail {
+  totals: Array<{
+    currency: Currency;
+    /** Sof kirim: kirimlar − qaytarishlar. */
+    purchasesTotal: Money;
+    returnsTotal: Money;
+    paymentsTotal: Money;
+  }>;
 }
 export interface SupplierInput {
   name: string;
@@ -356,28 +396,30 @@ export interface SupplierInput {
   isActive?: boolean;
   confirmDuplicate?: boolean;
 }
-/** @assumed Sprint 4: POST /supplier-payments (hujjat valyutasi + to'lovlar, kirim kabi). */
+/** POST /supplier-payments: `currency` — qaysi valyutadagi qarz; to'lov boshqa valyutada bo'lishi mumkin. */
 export interface SupplierPaymentInput {
   supplierId: string;
   currency: Currency;
   payments: PaymentLine[];
   note?: string | null;
 }
-/** @assumed Sprint 4: POST /purchase-returns (ko'chirish qatorlari kabi). */
+/** POST /purchase-returns: tovar shu yetkazib beruvchi partiyalaridan; `payments` — qaytarilgan pul. */
 export interface PurchaseReturnInput {
   supplierId: string;
   locationId: string;
   relatedDocId?: string | null;
   lines: StockLineInput[];
+  payments?: PaymentLine[];
   note?: string | null;
 }
 
-/** @assumed Sprint 4: /customers/{id}/ledger va /suppliers/{id}/ledger qatori (CounterpartyLedger). */
+/** /customers/{id}/ledger va /suppliers/{id}/ledger qatori (CounterpartyLedger). */
 export interface LedgerEntry {
   id: string;
   documentId: string;
   documentType: DocumentType;
   documentNumber: string;
+  documentStatus: DocumentStatus;
   kind: LedgerKind;
   currency: Currency;
   /** Ishorali: + qarz/avans oshdi, − kamaydi. */
@@ -388,17 +430,37 @@ export interface LedgerEntry {
   conversionRate: string | null;
   createdAt: string;
 }
+/** /customers/{id}/timeline va /suppliers/{id}/timeline: kontragentning barcha hujjatlari. */
+export interface TimelineItem {
+  documentId: string;
+  type: DocumentType;
+  number: string;
+  status: DocumentStatus;
+  documentDate: string;
+  currency: Currency;
+  total: Money;
+  relatedDocId: string | null;
+  reversalOfId: string | null;
+  /** Qarz o'zgarishi (ishorali). */
+  debtChange: Array<{ currency: Currency; amount: Money }>;
+  /** Avans o'zgarishi (mijozda). */
+  advanceChange: Array<{ currency: Currency; amount: Money }>;
+  /** Kassa harakatlari (ishorali: + kirdi, − chiqdi). */
+  payments: Array<{ method: PaymentMethod; currency: Currency; amount: Money }>;
+  note: string | null;
+}
 
-// ───────── Mijozlar (Sprint 4, @assumed) ─────────
-/** @assumed */
+// ───────── Mijozlar ─────────
 export interface CustomerBalance {
   currency: Currency;
   debt: Money;
   advance: Money;
-  /** @assumed muddati o'tgan qism. */
+  /** Muddati o'tgan qism (ro'yxat va kartochkada). */
   overdueDebt?: Money;
+  /** Eng eski o'tgan muddat `YYYY-MM-DD`. */
+  oldestDueDate?: string | null;
 }
-/** @assumed */
+/** Ro'yxat qatori va POST/PATCH /customers javobi (qisqa shakl). */
 export interface Customer {
   id: string;
   name: string;
@@ -411,11 +473,10 @@ export interface Customer {
   createdAt: string;
   balances: CustomerBalance[];
 }
-/** @assumed FR-MIJ-09: jami xarid va foyda (foyda faqat cost.view bilan). */
+/** GET /customers/{id}: kartochka (FR-MIJ-03, -09); foyda faqat cost.view bilan. */
 export interface CustomerDetail extends Customer {
-  totals: Array<{ currency: Currency; salesTotal: Money; profit?: Money }>;
+  totals: Array<{ currency: Currency; salesTotal: Money; returnsTotal: Money; profit?: Money }>;
 }
-/** @assumed */
 export interface CustomerInput {
   name: string;
   phone?: string | null;
@@ -426,74 +487,101 @@ export interface CustomerInput {
   isActive?: boolean;
   confirmDuplicate?: boolean;
 }
-/** @assumed */
 export interface CustomerListQuery extends PageQuery {
   q?: string;
   type?: CustomerType;
-  /** Qarz bo'yicha saralash. */
+  /** `debt` — qarz kamayish tartibida (dollar qarzi oxirgi kurs bilan). */
   sort?: 'name' | 'debt';
 }
-/** @assumed POST /customer-payments: `currency` — qarz valyutasi, to'lov boshqa valyutada bo'lishi mumkin. */
+/** POST /customer-payments: `currency` — qarz valyutasi, to'lov boshqa valyutada bo'lishi mumkin. */
 export interface CustomerPaymentInput {
   customerId: string;
   currency: Currency;
   payments: PaymentLine[];
   note?: string | null;
 }
-/** @assumed POST /debt-adjustments: amount ishorali (+ qarz oshadi, − kamayadi). */
+/** POST /debt-adjustments: amount ishorali; sabab bo'lmasa 409 NOTE_REQUIRED. */
 export interface DebtAdjustmentInput {
   customerId: string;
   currency: Currency;
   amount: Money;
   note: string;
+  /** Musbat tuzatish uchun muddat `YYYY-MM-DD`. */
+  dueDate?: string | null;
+}
+export type SmsStatus = 'QUEUED' | 'SENT' | 'FAILED';
+export interface SmsMessage {
+  id: string;
+  customerId: string;
+  phone: string;
+  text: string;
+  status: SmsStatus;
+  providerMessageId: string | null;
+  error: string | null;
+  isAuto: boolean;
+  createdAt: string;
+  sentAt: string | null;
 }
 
-// ───────── Savdo (Sprint 3, @assumed) ─────────
-/** @assumed Savdo qatori. HALF_PACK — har o'lcham alohida qator, bir xil `lineGroup`. */
+// ───────── Savdo ─────────
+/**
+ * Savdo qatori (POST /sales, /sales/preview):
+ *  - FULL_PACK — `quantity` qadoq;
+ *  - HALF_PACK — `items` (tanlangan o'lcham/juftlar), `quantity` berilmaydi;
+ *  - UNIT — `size` dan `quantity` juft; PIECE — `size` (o'lchamsiz — ""), `quantity` dona.
+ * `discount` — qator chegirmasi summasi (discount.give kerak).
+ */
 export interface SaleLineInput {
   productId: string;
   mode: LineMode;
-  quantity: number;
+  quantity?: number;
   size?: string;
-  lineGroup?: number;
-  /** Qator chegirmasi (butun qator uchun summa), discount.give kerak. */
-  discountAmount?: Money;
+  items?: SizeQuantity[];
+  discount?: Money;
 }
-/** @assumed POST /sales/preview va POST /sales so'rovi. */
 export interface SaleInput {
   saleKind: SaleKind;
-  locationId: string;
+  /** Berilmasa: ulgurji — faol ombor, chakana — faol do'kon. */
+  locationId?: string | null;
   customerId?: string | null;
   currency: Currency;
   lines: SaleLineInput[];
-  /** Butun savdoga chegirma (summa). */
-  discountTotal?: Money;
-  payments: PaymentLine[];
+  /** Butun savdo chegirmasi (summa). */
+  discount?: Money;
+  /** Faqat savdo valyutasida. */
+  payments?: PaymentLine[];
   dueDate?: string | null;
+  /** Juft sotuvida qadoq ochishga rozilik (FR-OMB-06). */
+  allowPackOpening?: boolean;
   note?: string | null;
-  /** Kerakli qadoqlarni ochishga rozilik (FR-OMB-06). */
-  confirmPackOpen?: boolean;
 }
-/** @assumed */
 export interface SalePreviewLine {
+  /** `lines` massividagi indeks. */
   lineIndex: number;
   productId: string;
   mode: LineMode;
   size: string;
   quantity: number;
+  items: SizeQuantity[];
   listPrice: Money;
-  unitPrice: Money;
+  gross: Money;
   discountAmount: Money;
   amount: Money;
+  inStock: boolean;
   belowCost: boolean;
+  costAmount?: Money | null;
 }
-/** @assumed */
 export interface PackOpeningNeed {
+  lineIndex: number;
   productId: string;
-  count: number;
-  sizes?: string[];
+  mode: LineMode;
+  size: string;
+  packs: number;
+  /** Juft sotuvida true (allowPackOpening kerak); yarim qadoqda false. */
+  requiresConfirmation: boolean;
+  /** Foydalanuvchida pack.open bormi (yoki tasdiq kerak emas). */
+  allowed: boolean;
 }
-/** @assumed */
 export interface StockShortage {
   lineIndex: number;
   productId: string;
@@ -501,55 +589,141 @@ export interface StockShortage {
   requested: number;
   available: number;
 }
-/** @assumed POST /sales/preview javobi (ADR-019 qoida 8). */
+/** POST /sales/preview javobi (ADR-019 qoida 8). */
 export interface SalePreview {
+  saleKind: SaleKind;
+  locationId: string;
+  customerId: string | null;
+  currency: Currency;
+  rate: string;
+  subtotal: Money;
+  lineDiscountTotal: Money;
+  saleDiscount: Money;
+  discountTotal: Money;
+  total: Money;
+  paid: Money;
+  advanceAvailable: Money;
+  advanceUsed: Money;
+  /** total − advanceUsed. */
+  amountDue: Money;
+  debt: Money;
+  dueDate: string | null;
+  customerRequired: boolean;
+  costTotal?: Money;
+  profit?: Money;
+  lines: SalePreviewLine[];
+  belowCostLines: number[];
+  packOpenings: PackOpeningNeed[];
+  shortages: StockShortage[];
+  /** Tasdiqlash mumkinmi (allowPackOpening dan tashqari). */
+  ok: boolean;
+}
+/** GET /sales qatori. */
+export interface SaleSummary {
+  id: string;
+  number: string;
+  status: DocumentStatus;
+  documentDate: string;
+  saleKind: SaleKind;
+  locationId: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  currency: Currency;
+  total: Money;
+  profit?: Money;
+}
+export interface SaleLineView {
+  id: string;
+  productId: string;
+  mode: LineMode;
+  /** Yarim qadoq qatorlari bitta guruhda; boshqalarida 0. */
+  lineGroup: number;
+  size: string;
+  quantity: number;
+  listPrice: Money;
+  unitPrice: Money;
+  discountAmount: Money;
+  discountById: string | null;
+  amount: Money;
+  costAmount?: Money;
+}
+/** POST /sales, GET /sales/{id}. */
+export interface SaleView {
+  id: string;
+  type: 'SALE';
+  number: string;
+  status: DocumentStatus;
+  documentDate: string;
+  saleKind: SaleKind;
+  locationId: string | null;
+  customerId: string | null;
   currency: Currency;
   rate: string;
   subtotal: Money;
   discountTotal: Money;
+  saleDiscount: Money;
+  discountById: string | null;
   total: Money;
-  lines: SalePreviewLine[];
-  /** Mijozning shu valyutadagi avansi va savdoda ishlatiladigan qismi. */
-  advanceAvailable: Money;
-  advanceUsed: Money;
+  costTotal?: Money;
+  profit?: Money;
   paid: Money;
+  advanceUsed: Money;
   debt: Money;
-  belowCost: boolean;
-  packOpenings: PackOpeningNeed[];
-  shortages: StockShortage[];
+  dueDate: string | null;
+  note: string | null;
+  reversedById: string | null;
+  createdById: string;
+  createdAt: string;
+  lines: SaleLineView[];
+  payments: PaymentView[];
+  packOpenings: Array<{ id: string; number: string; status: DocumentStatus }>;
+  receipt: {
+    company: { name: string; phone: string | null; address: string | null };
+    customer: { id: string; name: string; phone: string | null } | null;
+    customerBalance: { currency: Currency; debt: Money; advance: Money } | null;
+  };
 }
-/** @assumed GET /sales qatori. */
-export interface SaleSummary extends DocumentSummary {
-  saleKind: SaleKind;
-  locationId: string | null;
-}
-/** @assumed */
 export interface SaleListQuery extends PageQuery {
   from?: string;
   to?: string;
   customerId?: string;
   saleKind?: SaleKind;
+  locationId?: string;
+  status?: DocumentStatus;
 }
-/** @assumed POST /sale-returns: asl savdo qatorlari bo'yicha qaytarish. */
+/** Qaytariladigan qator: asl savdo (yoki almashtirishda berilgan) qatori bo'yicha. */
+export interface ReturnLineInput {
+  sourceLineId: string;
+  quantity: number;
+  /** FULL_PACK qatorida berilsa — shu o'lchamdan juftlar; boshqalarida asl qator o'lchami. */
+  size?: string;
+  /** Brak (writeoff.create kerak): bog'langan brak hujjati yaratiladi. */
+  defective?: boolean;
+}
+/** POST /sale-returns. */
 export interface SaleReturnInput {
   saleId: string;
-  lines: Array<{ sourceLineId: string; quantity: number; size?: string }>;
-  /** Pulni qaytarish (ixtiyoriy); qolgani qarzdan ayiriladi yoki avansga o'tadi (FR-QAY-05). */
+  lines: ReturnLineInput[];
+  /** Naqd qaytarish (savdo valyutasida); qolgani qarzdan ayiriladi yoki avansga o'tadi. */
   payments?: PaymentLine[];
+  /** Tovar qaytadigan joy; berilmasa — savdo joyi. */
+  locationId?: string | null;
   note?: string | null;
 }
-/** @assumed POST /exchanges: bir xil narxdagi tovarga almashtirish. */
+/** POST /exchanges: bir xil narxdagi tovarga almashtirish (`newLines` da chegirma yo'q). */
 export interface ExchangeInput {
   saleId: string;
-  returnLines: Array<{ sourceLineId: string; quantity: number; size?: string }>;
+  returnLines: ReturnLineInput[];
   newLines: SaleLineInput[];
+  allowPackOpening?: boolean;
+  locationId?: string | null;
   note?: string | null;
 }
 
-// ───────── Bosh sahifa, xabarnomalar (Sprint 5, @assumed) ─────────
-/** @assumed GET /dashboard. */
+// ───────── Bosh sahifa, xabarnomalar ─────────
 export interface Dashboard {
   date: string;
+  /** Bugungi sof savdo (savdo − qaytarish); `count` — savdolar soni. */
   salesToday: Array<{ currency: Currency; total: Money; count: number }>;
   profitToday?: Array<{ currency: Currency; amount: Money }>;
   cashBalances: Array<{ method: PaymentMethod; currency: Currency; amount: Money }>;
@@ -557,16 +731,22 @@ export interface Dashboard {
   lowStockCount: number;
   rate: ExchangeRate | null;
 }
-/** @assumed */
+/**
+ * Yig'ma eslatma. `payload`: OVERDUE_DEBT — `{date, count, totals[{currency, amount}], customers[]}`,
+ * LOW_STOCK — `{date, count, items[]}`, RATE_STALE — `{date, rateDate, rate}`.
+ */
 export interface Notification {
   id: string;
   type: NotificationType;
-  payload: Record<string, unknown>;
+  payload: Record<string, unknown> | null;
   readAt: string | null;
   createdAt: string;
 }
+export interface NotificationListQuery extends PageQuery {
+  unreadOnly?: boolean;
+}
 
-// ───────── Hisobotlar (@assumed: ustunlar + qatorlar, 06-spetsifikatsiya "kelajak xavflari") ─────────
+// ───────── Hisobotlar (umumiy jadval: ustunlar + qatorlar) ─────────
 export type ReportName =
   | 'sales'
   | 'stock'
@@ -589,95 +769,120 @@ export const REPORT_NAMES: ReportName[] = [
   'expenses',
 ];
 export type ReportColumnType = 'text' | 'number' | 'money' | 'date' | 'currency';
-/** @assumed */
 export interface ReportColumn {
   key: string;
   title: string;
   type: ReportColumnType;
 }
-/** @assumed */
+export type ReportCell = string | number | null;
 export interface Report {
   name: ReportName;
   currency: Currency;
-  from?: string | null;
-  to?: string | null;
+  /** "Holat" hisobotlarida (stock, debtors, supplier-debts, cash) davr berilmasa null. */
+  from: string | null;
+  to: string | null;
+  groupBy?: GroupBy | null;
   columns: ReportColumn[];
-  rows: Array<Record<string, string | number | null>>;
-  totals?: Record<string, string | number | null> | null;
+  rows: Array<Record<string, ReportCell>>;
+  totals: Record<string, ReportCell> | null;
 }
-/** @assumed */
+export type GroupBy = 'day' | 'week' | 'month';
 export interface ReportQuery {
-  currency: Currency;
+  /** Standart UZS. */
+  currency?: Currency;
   from?: string;
   to?: string;
   locationId?: string;
-  groupBy?: 'day' | 'week' | 'month';
+  productId?: string;
+  groupBy?: GroupBy;
   saleKind?: SaleKind;
+  /** debtors: faqat muddati o'tganlar. */
+  overdueOnly?: boolean;
+  /** top-customers: `profit` faqat cost.view bilan. */
+  sort?: 'volume' | 'profit';
+  /** top-customers: 1..100, standart 20. */
+  limit?: number;
 }
 
-// ───────── Sozlamalar (Sprint 5, @assumed) ─────────
-/** @assumed */
+// ───────── Sozlamalar ─────────
 export interface Company {
   id: string;
   name: string;
   phone: string | null;
   address: string | null;
   logoFileId: string | null;
-  /** @assumed vaqtinchalik yuklab olish havolasi. */
-  logoUrl?: string | null;
+  /** Imzolangan havola (1–2 soat): `/api/v1/files/{id}/content?exp&sig` yoki PUBLIC_API_URL bilan to'liq. */
+  logoUrl: string | null;
 }
 export interface CompanyInput {
   name?: string;
   phone?: string | null;
   address?: string | null;
 }
-/** @assumed */
 export interface SmsTemplate {
   text: string;
-  /** @assumed ruxsat etilgan o'zgaruvchilar, masalan {name}, {debt}. */
-  variables?: string[];
-  updatedAt?: string | null;
+  /** Ruxsat etilgan o'zgaruvchilar: {name}, {debt}, {currency}, {dueDate}, {company}. */
+  variables: string[];
+  /** Hali saqlanmagan — standart matn. */
+  isDefault: boolean;
+  updatedAt: string | null;
+  /** `eskiz` yoki `log` (provayder sozlanmagan — SMS faqat log'ga yoziladi). */
+  provider: string;
 }
 
-// ───────── Import, audit (Sprint 5, @assumed) ─────────
-/** @assumed */
+// ───────── Import, audit ─────────
 export interface ImportError {
+  sheet: string;
   row: number;
-  field?: string | null;
+  field: string | null;
   message: string;
 }
-/** @assumed */
+export interface ImportSummary {
+  rows: number;
+  stockRows: number;
+  customerRows: number;
+  supplierRows: number;
+  products: number;
+  locations: number;
+  totalUnits: number;
+  fullPacks: number;
+  newCustomers: number;
+  newSuppliers: number;
+  stockValue: Record<Currency, Money>;
+  customerDebt: Record<Currency, Money>;
+  customerAdvance: Record<Currency, Money>;
+  supplierDebt: Record<Currency, Money>;
+}
 export interface ImportJob {
   id: string;
+  /** Yuklashda darhol tekshiriladi: VALIDATED yoki FAILED. */
   status: ImportStatus;
-  summary: {
-    rows?: number;
-    products?: number;
-    totalUnits?: number;
-    locations?: number;
-    [key: string]: unknown;
-  } | null;
+  summary: ImportSummary | null;
   errors: ImportError[] | null;
-  /** @assumed oldindan ko'rish uchun birinchi qatorlar. */
-  preview?: Array<Record<string, string | number | null>>;
+  /** 50 tagacha qator, kalitlar: Bo'lim, Qator, Nomi, Tafsilot, Miqdor, Summa, Valyuta. */
+  preview: Array<Record<string, string | number | null>>;
   openingDocumentId: string | null;
+  sourceFileId: string;
   createdAt: string;
 }
-/** @assumed */
+export type ImportTemplateFormat = 'xlsx' | 'csv';
+export type ImportSection = 'stock' | 'customers' | 'suppliers';
 export interface AuditLogEntry {
   id: string;
   userId: string | null;
-  userName?: string | null;
+  userName: string | null;
   action: string;
   entityType: string;
   entityId: string | null;
   payload: unknown;
   createdAt: string;
 }
-/** @assumed */
 export interface AuditQuery extends PageQuery {
   from?: string;
   to?: string;
+  /** Aniq yoki prefiks (`document.`). */
   action?: string;
   entityType?: string;
+  entityId?: string;
+  userId?: string;
 }

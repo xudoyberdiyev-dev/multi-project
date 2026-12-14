@@ -874,3 +874,27 @@ model DocumentSequence {
 
   @@id([companyId, type, year])
 }
+
+// ─────────────────────── 11. IDEMPOTENCY (Sprint 3) ───────────────────────
+
+// Idempotency-Key yozuvlari (ADR-019 qoida 5; egasining standart tanlovi, docs/sprint-3.md).
+// Kalit doirasi: kompaniya + foydalanuvchi + kalit + metod + yo'l. Yozuv hujjat bilan bitta
+// tranzaksiyada yoziladi; 24 soatdan keyin eskiradi (har soat tozalanadi, eskirgani qayta egallanadi).
+// Mavjud modellarni o'zgartirmaslik uchun relation maydonlarisiz (faqat ustunlar).
+model IdempotencyRecord {
+  id             String   @id @db.Uuid
+  companyId      String   @db.Uuid
+  userId         String   @db.Uuid
+  key            String
+  method         String
+  route          String // yo'l shabloni, masalan /api/v1/documents/:id/cancel
+  requestHash    String // so'rov tanasi va yo'l parametrlarining SHA-256 xeshi
+  responseStatus Int      @default(0) // 0 — tugallanmagan (faqat tranzaksiya ichida ko'rinadi)
+  responseBody   Json?
+  documentId     String?  @db.Uuid
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+
+  @@unique([companyId, userId, key, method, route])
+  @@index([expiresAt])
+}

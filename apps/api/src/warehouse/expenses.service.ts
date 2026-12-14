@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DocumentType, Prisma } from '@prisma/client';
 import { AuthUser } from '../common/auth/auth-user';
+import { IdempotencyRequest } from '../common/idempotency/idempotency-key.decorator';
 import { validationError } from '../common/errors/api-errors';
 import { DocumentView } from '../documents/document.mapper';
 import { DocumentsService } from '../documents/documents.service';
@@ -17,8 +18,8 @@ type Tx = Prisma.TransactionClient;
 export class ExpensesService {
   constructor(private readonly documents: DocumentsService) {}
 
-  create(user: AuthUser, input: ExpenseInput, key: string): Promise<DocumentView> {
-    return this.documents.post(user, key, (tx) => this.post(tx, user, input));
+  create(user: AuthUser, input: ExpenseInput, idem: IdempotencyRequest): Promise<DocumentView> {
+    return this.documents.post(user, idem, (tx) => this.post(tx, user, input));
   }
 
   private async post(tx: Tx, user: AuthUser, input: ExpenseInput): Promise<string> {

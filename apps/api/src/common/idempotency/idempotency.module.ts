@@ -1,13 +1,10 @@
 import { Global, Module } from '@nestjs/common';
+import { IdempotencyCleanup } from './idempotency.cleanup';
 import { IdempotencyService } from './idempotency.service';
-import { IDEMPOTENCY_STORE, InMemoryIdempotencyStore } from './idempotency.store';
 
 @Global()
 @Module({
-  providers: [
-    IdempotencyService,
-    { provide: IDEMPOTENCY_STORE, useFactory: () => new InMemoryIdempotencyStore() },
-  ],
+  providers: [IdempotencyService, IdempotencyCleanup],
   exports: [IdempotencyService],
 })
 export class IdempotencyModule {}

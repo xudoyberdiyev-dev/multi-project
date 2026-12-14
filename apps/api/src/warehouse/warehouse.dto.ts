@@ -227,3 +227,40 @@ export class ExpenseInput {
   @MaxLength(DOC_NOTE_MAX)
   note?: string | null;
 }
+
+/**
+ * POST /purchase-returns (FR-XAR-09): yetkazib beruvchiga qaytarish. Tovar faqat shu yetkazib
+ * beruvchi kirimlari partiyalaridan (`relatedDocId` berilsa — faqat shu kirimdan) FIFO olinadi.
+ * `payments` — yetkazib beruvchi qaytargan pul (kassaga kiradi).
+ */
+export class PurchaseReturnInput {
+  @IsUUID()
+  supplierId: string;
+
+  @IsUUID()
+  locationId: string;
+
+  @IsOptional()
+  @IsUUID()
+  relatedDocId?: string | null;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => StockLineInput)
+  lines: StockLineInput[];
+
+  @IsOptionalNotNull()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => PaymentLineInput)
+  payments?: PaymentLineInput[];
+
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @MaxLength(DOC_NOTE_MAX)
+  note?: string | null;
+}

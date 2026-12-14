@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import { PasswordChange } from '../auth/dto/auth.dto';
 import { AuthService } from '../auth/auth.service';
+import { AuditService } from '../common/audit/audit.service';
 import { AuthUser } from '../common/auth/auth-user';
 import { CurrentUser } from '../common/auth/decorators';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,6 +12,7 @@ export class MeController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get()
@@ -20,9 +22,22 @@ export class MeController {
 
   @Patch()
   async update(@CurrentUser() user: AuthUser, @Body() body: MeUpdate): Promise<Me> {
-    await this.prisma.user.update({
-      where: { id: user.userId },
-      data: { fullName: body.fullName, locale: body.locale },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.userId },
+        data: { fullName: body.fullName, locale: body.locale },
+      });
+      await this.audit.log(
+        {
+          companyId: user.companyId,
+          userId: user.userId,
+          action: 'user.update',
+          entityType: 'User',
+          entityId: user.userId,
+          payload: body,
+        },
+        tx,
+      );
     });
     return this.load(user);
   }

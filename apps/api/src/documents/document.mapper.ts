@@ -3,17 +3,25 @@ import {
   DocumentStatus,
   DocumentType,
   ExpenseKind,
+  LedgerKind,
   LineMode,
   PaymentMethod,
   Prisma,
+  SaleKind,
   WriteOffReason,
 } from '@prisma/client';
 import { formatMoney, formatUnit } from '../common/money/money';
+import { formatDateOnly } from '../common/time/tashkent';
 
 export const documentInclude = {
   lines: { orderBy: { id: 'asc' }, include: { batch: { select: { id: true } } } },
   payments: { orderBy: { id: 'asc' } },
   reversedBy: { select: { id: true } },
+  ledger: { orderBy: { id: 'asc' } },
+  relatedTo: {
+    orderBy: { id: 'asc' },
+    select: { id: true, type: true, number: true, status: true },
+  },
 } satisfies Prisma.DocumentInclude;
 
 export type DocumentRow = Prisma.DocumentGetPayload<{ include: typeof documentInclude }>;
@@ -32,6 +40,25 @@ export interface DocumentLineView {
   costAmount?: string;
   /** Kirim qatori yaratgan partiya (boshqa hujjatlarda null). */
   batchId: string | null;
+  /** Qaytarish/almashtirish: asl savdo qatori (Sprint 4). */
+  sourceLineId: string | null;
+  /** Qaytarish/almashtirish: qaytgan tovar (true) yoki berilgan tovar (false). */
+  isIncoming: boolean;
+}
+
+/** Qarz/avans harakati (FR-MIJ-05: boshqa valyutada to'lovning kursi va summasi). */
+export interface LedgerEntryView {
+  id: string;
+  customerId: string | null;
+  supplierId: string | null;
+  kind: LedgerKind;
+  currency: Currency;
+  /** Ishorali: + qarz/avans oshdi, − kamaydi. */
+  amount: string;
+  dueDate: string | null;
+  paidCurrency: Currency | null;
+  paidAmount: string | null;
+  conversionRate: string | null;
 }
 
 export interface PaymentView {
@@ -71,6 +98,27 @@ export interface DocumentView extends DocumentSummary {
   createdAt: string;
   lines: DocumentLineView[];
   payments: PaymentView[];
+  /** Sprint 4 (qo'shimcha maydonlar). */
+  saleKind: SaleKind | null;
+  dueDate: string | null;
+  ledger: LedgerEntryView[];
+  /** Shu hujjatga bog'langan hujjatlar (relatedDocId): QO, qaytarish, brak va h.k. */
+  relatedDocuments: { id: string; type: DocumentType; number: string; status: DocumentStatus }[];
+}
+
+export function toLedgerEntryView(e: DocumentRow['ledger'][number]): LedgerEntryView {
+  return {
+    id: e.id,
+    customerId: e.customerId,
+    supplierId: e.supplierId,
+    kind: e.kind,
+    currency: e.currency,
+    amount: formatMoney(e.amount),
+    dueDate: e.dueDate ? formatDateOnly(e.dueDate) : null,
+    paidCurrency: e.paidCurrency,
+    paidAmount: formatMoney(e.paidAmount),
+    conversionRate: formatUnit(e.conversionRate),
+  };
 }
 
 type SummaryRow = Pick<
@@ -130,12 +178,23 @@ export function toDocumentView(d: DocumentRow, canViewCost: boolean): DocumentVi
       amount: formatMoney(l.amount),
       ...(canViewCost ? { costAmount: formatMoney(l.costAmount) } : {}),
       batchId: l.batch?.id ?? null,
+      sourceLineId: l.sourceLineId,
+      isIncoming: l.isIncoming,
     })),
     payments: d.payments.map((p) => ({
       id: p.id,
       method: p.method,
       currency: p.currency,
       amount: formatMoney(p.amount),
+    })),
+    saleKind: d.saleKind,
+    dueDate: d.dueDate ? formatDateOnly(d.dueDate) : null,
+    ledger: d.ledger.map(toLedgerEntryView),
+    relatedDocuments: d.relatedTo.map((r) => ({
+      id: r.id,
+      type: r.type,
+      number: r.number,
+      status: r.status,
     })),
   };
 }

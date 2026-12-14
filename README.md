@@ -8,11 +8,12 @@ Ko'p kompaniyali (multi-tenant) backend, veb va mobil ilovalar.
 
 ```
 apps/
-  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–2)
-  web/      Next.js (ADR-002) — hali boshlanmagan
+  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–5)
+  web/      Next.js 15 egasi paneli (ADR-002, docs/web-panel.md)
   mobile/   Flutter + Riverpod (ADR-001, ADR-008) — hali boshlanmagan
 packages/   umumiy turlar (keyin openapi.yaml dan generatsiya qilinadi)
-docs/       sprint hujjatlari (docs/sprint-1.md, docs/sprint-2.md)
+docs/       sprint hujjatlari (docs/sprint-1.md … docs/sprint-5.md), zaxira (docs/backup.md)
+scripts/    backup.sh — kunlik pg_dump zaxirasi (docs/backup.md)
 ```
 
 `apps/api/prisma/schema.prisma` — ma'lumotlar bazasining yagona manbai (ADR-004).
@@ -35,6 +36,10 @@ npm run db:migrate          # prisma migrate dev
 npm run db:seed             # 31 ruxsat; SEED_* berilsa — kompaniya, "Egasi" roli va egasi
 npm run start:dev -w apps/api
 ```
+
+Ixtiyoriy muhit o'zgaruvchilari (Sprint 5, `apps/api/.env.example` da nomlari bor, qiymatlar git'ga
+yozilmaydi): `STORAGE_*` (fayllar: lokal disk yoki S3-mos bucket), `PUBLIC_API_URL` (logotip havolasi),
+`ESKIZ_*` (SMS; berilmasa SMS faqat log'ga yoziladi).
 
 API: `http://localhost:3000/api/v1`, tekshiruv: `GET /api/v1/health` → `{"status":"ok"}`.
 
@@ -67,9 +72,10 @@ CI: `.github/workflows/ci.yml` (Node 22, Postgres 16, migrate deploy, lint, buil
   bazadan yuklanadi, shuning uchun rol o'zgarishi va foydalanuvchini o'chirish darhol kuchga kiradi.
 - Multi-tenant (ADR-005): har so'rov chaqiruvchining `companyId` si bo'yicha filtrlanadi;
   boshqa kompaniya yozuvi — 404.
-- Hujjat yaratuvchi har `POST` (kirim, ko'chirish, qadoq ochish, brak, xarajat, bekor qilish)
-  `Idempotency-Key` sarlavhasini talab qiladi (yo'q bo'lsa 400); bir xil kalit + foydalanuvchi →
-  birinchi hujjat qaytadi (201), ikkinchisi yaratilmaydi.
+- Hujjat yaratuvchi har `POST` (savdo, kirim, ko'chirish, qadoq ochish, brak, xarajat, bekor qilish)
+  `Idempotency-Key` sarlavhasini talab qiladi (yo'q bo'lsa 400). Kalit bazada saqlanadi
+  (`IdempotencyRecord`, 24 soat) va foydalanuvchi + endpoint doirasida: bir xil kalit va tana →
+  birinchi javob qaytadi (201), ikkinchi hujjat yaratilmaydi; boshqa tana → 409 `IDEMPOTENCY_KEY_REUSED`.
 - Sana: server UTC'da, biznes kuni (kurs sanasi, hujjat yili, `from`/`to` filtrlari) — Asia/Tashkent.
 
 ## Sprint 1 holati
@@ -120,12 +126,19 @@ alohida ketma-ketlik (`DocumentSequence`, tranzaksiya ichida atomar).
 | BR | Brak / yo'qotish (WRITE_OFF) |
 | XR | Xarajat (EXPENSE) |
 | BK | Bekor qilish (REVERSAL) |
+| SV | Savdo (SALE, Sprint 3) |
+| MT | Mijozdan to'lov (CUSTOMER_PAYMENT, Sprint 4) |
+| QZ | Qarz tuzatish (DEBT_ADJUSTMENT, Sprint 4) |
+| YT | Yetkazib beruvchiga to'lov (SUPPLIER_PAYMENT, Sprint 4) |
+| QT | Mijozdan qaytarish (SALE_RETURN, Sprint 4) |
+| AL | Almashtirish (EXCHANGE, Sprint 4) |
+| YQ | Yetkazib beruvchiga qaytarish (PURCHASE_RETURN, Sprint 4) |
+| BQ | Boshlang'ich qoldiq importi (OPENING_BALANCE, Sprint 5) |
 
 ### Egasi qarori kerak
 
-1. **Idempotency kalitlari uchun doimiy jadval.** Sxemada jadval yo'q, hozir `IdempotencyStore`
-   xotirada (24 soat, bitta instans; qayta ishga tushganda yo'qoladi). Taklif: `IdempotencyKey`
-   jadvali (`companyId`, `userId`, `key`, `documentId`, `createdAt`).
+1. **Idempotency kalitlari uchun doimiy jadval** — Sprint 3 da `IdempotencyRecord` jadvali bilan qilindi
+   (standart tanlov, `docs/sprint-3.md`).
 2. **`PurchaseLineInput.size`** — dona tovar o'lchami uchun spetsifikatsiyaga qo'shildi (ixtiyoriy).
 3. **Ombor → do'kon, dona (PIECE) tovar.** FR-OMB-10 "faqat to'liq qadoq" qoidasi qadoqli tovarga
    qo'llandi; qadog'i yo'q dona tovar PIECE qatori bilan ko'chiriladi. Tasdiqlang.
@@ -137,3 +150,76 @@ alohida ketma-ketlik (`DocumentSequence`, tranzaksiya ichida atomar).
 
 Bajarilmadi (keyingi sprintlar): yetkazib beruvchi to'lovlari va hisob-kitob varag'i (Sprint 4),
 yarim qadoq (HALF_PACK), boshlang'ich qoldiq importi, yetkazib beruvchiga qaytarish.
+
+## Sprint 3 holati — savdo, mijozlar, doimiy Idempotency-Key
+
+Batafsil: [docs/sprint-3.md](docs/sprint-3.md).
+
+Bajarildi:
+
+- Savdo (`/sales`, `/sales/preview`): ulgurji/chakana, to'liq qadoq, yarim qadoq (avtomatik ochish), juft
+  (ochiq qadoqlardan FIFO, qadoq ochish faqat tasdiq bilan), dona tovar; UZS/USD (CBU kursi bilan
+  o'tkazish); qator va savdo chegirmasi (`discount.give`); tannarxdan past ogohlantirish; bir nechta
+  to'lov usuli; avans avtomatik ishlatiladi, qoldiq — mijoz qarzi; FIFO tannarx va foyda; parallel
+  savdoda ortiqcha sotish yo'q; bekor qilish (qoldiq, to'lov, qarz, avans teskari); chek ma'lumoti.
+- Mijozlar (minimal): ro'yxat va qidiruv, kartochka (qarz/avans), yaratish, tahrirlash, telefon takrori.
+- Doimiy `Idempotency-Key` jadvali (yangi additiv migratsiya), endpoint doirasida, hujjat bilan bitta
+  tranzaksiyada.
+
+Standart tanlovlar (egasi o'zgartirishi mumkin) va chetlanishlar — `docs/sprint-3.md` da.
+
+Bajarilmadi (keyingi sprintlar): mijoz to'lovlari, hisob-kitob varag'i, qaytarish (Sprint 4), chek PDF va
+chop etish (Sprint 5), boshqa valyutadagi to'lov.
+
+## Sprint 4 holati — hisob-kitob, qaytarish, almashtirish
+
+Batafsil: [docs/sprint-4.md](docs/sprint-4.md). Sxema o'zgarmadi (yangi migratsiya yo'q).
+
+Bajarildi:
+
+- Mijozdan to'lov (`/customer-payments`): bir nechta usul, boshqa valyutada (to'lov kunidagi CBU kursi bilan
+  qarz valyutasiga, kurs va summa hujjatda), eng eski nasiya savdodan taqsimlash (`DebtAllocation`),
+  ortig'i avans; bekor qilish teskari hujjat bilan.
+- Qarz tuzatish (`/debt-adjustments`, sabab majburiy), muddati o'tgan qarz, mijoz kartochkasi (qarz/avans
+  har valyutada, muddati o'tgan qism, jami xarid va foyda — `cost.view` bilan), ro'yxatda balans va qarz
+  bo'yicha saralash, `/customers/{id}/ledger` va `/customers/{id}/timeline`.
+- Qaytarish (`/sale-returns`): asl savdo qatori bo'yicha, sotilganidan ko'p emas, butun qadoq → to'liq qadoq,
+  juft → ochiq qadoq, asl partiya tannarxi, chegirma bilan qiymat qarzdan va/yoki naqd; brak bo'lsa
+  bog'langan brak hujjati. Almashtirish (`/exchanges`): faqat teng narxli tovarga, bitta hujjatda.
+- Yetkazib beruvchi: to'lov (`/supplier-payments`, eng eski kirimdan, ortiqcha to'lov yo'q, boshqa
+  valyutada), qaytarish (`/purchase-returns`, partiya narxida), kartochka jami, `/ledger`, `/timeline`.
+- Qisman to'langan savdoni bekor qilish: to'langan qism boshqa qarzlarga, qolgani avansga.
+- Parallel to'lovlar va parallel qaytarishlar uchun haqiqiy Postgres testlari.
+
+Standart tanlovlar (egasi o'zgartirishi mumkin) va veb panel shakllaridan farqlar — `docs/sprint-4.md` da.
+
+Bajarilmadi (keyingi sprintlar): qarz SMS'i (FR-MIJ-10) va SMS shabloni, Eskiz.uz (Sprint 5), hisobotlar,
+chek PDF, akt-sverka (tasdiqlanmagan).
+
+## Sprint 5 holati — hisobotlar, bosh sahifa, SMS, chek PDF, fayllar, import, audit
+
+Batafsil: [docs/sprint-5.md](docs/sprint-5.md), zaxira: [docs/backup.md](docs/backup.md).
+Sxema: bitta additiv migratsiya (`PasswordResetCode` — parolni tiklash kodi bazada).
+
+Bajarildi:
+
+- 9 hisobot (`GET /reports/{name}`): savdo, qoldiq, tovar harakati, mahsulot foydasi, qarzdorlar, top
+  mijozlar, yetkazib beruvchilarga qarz, pul qoldig'i, xarajatlar. Davr, joy, savdo turi filtrlari,
+  UZS/USD (har hujjat o'z kursida), tannarx va foyda faqat `cost.view` bilan. Hammasi SQL'da yig'iladi,
+  moslashuv qoidalari testlarda tekshiriladi.
+- Bosh sahifa (`GET /dashboard`), ilova ichidagi eslatmalar (kunlik, takrorsiz).
+- SMS: Eskiz.uz (faqat env bilan) yoki log yuboruvchi, SMS shabloni, qo'lda va avtomatik qarz SMS'i,
+  har xabar holati bilan. Parolni tiklash kodi endi bazada.
+- Chek (58/80 mm) va A4 nakladnoy PDF, lotin va kirill (DejaVu Sans).
+- Fayllar: S3-mos bucket yoki lokal disk, tovar rasmi va logotip (tekshiruv, ≤ 5 MB), kompaniya
+  sozlamalari.
+- Boshlang'ich qoldiq importi: Excel/CSV shablon, qator xatolari, oldindan ko'rish, bitta hujjat bilan
+  qo'llash, to'liq bekor qilish.
+- Audit jurnali (`GET /audit-logs`), kirish, hujjat va sozlama amallari yoziladi.
+- Zaxira: `scripts/backup.sh` (pg_dump, 30 kun) va tiklash tartibi.
+
+Standart tanlovlar (egasi o'zgartirishi mumkin) va veb panel shakllaridan farqlar — `docs/sprint-5.md` da.
+
+Bajarilmadi: FR-HIS-14 (Excel eksport) va FR-MIJ-11 (akt-sverka) — tasdiqlanmagan; eski dastur backup
+formatidan import (format noma'lum); zaxirani Railway'da sozlash (infratuzilma, `docs/backup.md`);
+PostgreSQL RLS.

@@ -1,7 +1,10 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { AuthUser } from '../common/auth/auth-user';
 import { CurrentUser, RequirePermission } from '../common/auth/decorators';
-import { IdempotencyKey } from '../common/idempotency/idempotency-key.decorator';
+import {
+  IdempotencyKey,
+  IdempotencyRequest,
+} from '../common/idempotency/idempotency-key.decorator';
 import { Page } from '../common/pagination/cursor';
 import { IdParamPipe } from '../common/validation/id-param.pipe';
 import { DocumentSummary, DocumentView } from './document.mapper';
@@ -33,8 +36,8 @@ export class DocumentsController {
     @CurrentUser() user: AuthUser,
     @Param('id', IdParamPipe) id: string,
     @Body() body: CancelInput,
-    @IdempotencyKey() key: string,
+    @IdempotencyKey() idem: IdempotencyRequest,
   ): Promise<DocumentView> {
-    return this.documents.cancel(user, id, body.note, key);
+    return this.documents.cancel(user, id, body.note, idem);
   }
 }

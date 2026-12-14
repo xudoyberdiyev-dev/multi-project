@@ -16,7 +16,7 @@ describe('InMemoryResetCodeStore', () => {
     expect(await store.verify(phone, '123456')).toBe('invalid');
   });
 
-  it('expires after 10 minutes', async () => {
+  it('expires after 5 minutes (FR-TIZ-02)', async () => {
     await store.save(phone, '123456');
     now += RESET_CODE_TTL_MS;
     expect(await store.verify(phone, '123456')).toBe('invalid');

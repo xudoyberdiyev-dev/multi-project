@@ -7,12 +7,14 @@ import {
   LedgerKind,
   PaymentMethod,
   Prisma,
+  SaleKind,
   WriteOffReason,
 } from '@prisma/client';
 import { AuditService } from '../common/audit/audit.service';
 import { AuthUser } from '../common/auth/auth-user';
 import { notFound, validationError } from '../common/errors/api-errors';
 import { BusinessError } from '../common/errors/business-error';
+import { IdempotencyRequest } from '../common/idempotency/idempotency-key.decorator';
 import { IdempotencyService } from '../common/idempotency/idempotency.service';
 import { uuidv7 } from '../common/ids/uuid7';
 import { DEFAULT_LIMIT, decodeCursor, encodeCursor, Page } from '../common/pagination/cursor';
@@ -28,6 +30,7 @@ import {
   toDocumentView,
 } from './document.mapper';
 import { DocumentListQuery } from './documents.dto';
+import { LedgerService } from './ledger.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -36,18 +39,35 @@ export const DOCUMENT_PREFIXES: Partial<Record<DocumentType, string>> = {
   PURCHASE: 'KR',
   TRANSFER: 'KC',
   PACK_OPEN: 'QO',
+  SALE: 'SV',
   WRITE_OFF: 'BR',
   EXPENSE: 'XR',
   REVERSAL: 'BK',
+  // Sprint 4
+  SALE_RETURN: 'QT',
+  EXCHANGE: 'AL',
+  CUSTOMER_PAYMENT: 'MT',
+  DEBT_ADJUSTMENT: 'QZ',
+  SUPPLIER_PAYMENT: 'YT',
+  PURCHASE_RETURN: 'YQ',
+  // Sprint 5
+  OPENING_BALANCE: 'BQ',
 };
 
-/** Hozircha bekor qilinadigan turlar (Sprint 2 da yaratiladiganlar). */
+/** `POST /documents/{id}/cancel` bilan bekor qilinadigan turlar (OPENING_BALANCE — faqat import rollback). */
 const CANCELLABLE: ReadonlySet<DocumentType> = new Set<DocumentType>([
   DocumentType.PURCHASE,
   DocumentType.PACK_OPEN,
   DocumentType.TRANSFER,
   DocumentType.WRITE_OFF,
   DocumentType.EXPENSE,
+  DocumentType.SALE,
+  DocumentType.SALE_RETURN,
+  DocumentType.EXCHANGE,
+  DocumentType.CUSTOMER_PAYMENT,
+  DocumentType.DEBT_ADJUSTMENT,
+  DocumentType.SUPPLIER_PAYMENT,
+  DocumentType.PURCHASE_RETURN,
 ]);
 
 /** Interaktiv tranzaksiya sozlamalari: qulf kutish uchun yetarli vaqt. */
@@ -62,9 +82,13 @@ export interface DocumentHeaderInput {
   toLocationId?: string | null;
   supplierId?: string | null;
   customerId?: string | null;
+  saleKind?: SaleKind | null;
   subtotal?: Prisma.Decimal.Value;
+  discountTotal?: Prisma.Decimal.Value;
+  discountById?: string | null;
   total?: Prisma.Decimal.Value;
   costTotal?: Prisma.Decimal.Value;
+  dueDate?: Date | null;
   expenseKind?: ExpenseKind | null;
   writeOffReason?: WriteOffReason | null;
   note?: string | null;
@@ -90,6 +114,7 @@ export class DocumentsService {
     private readonly rates: ExchangeRateService,
     private readonly audit: AuditService,
     private readonly idempotency: IdempotencyService,
+    private readonly ledger: LedgerService,
   ) {}
 
   /** Hujjat kunidagi USD kursi (yo'q bo'lsa 409 RATE_UNAVAILABLE). */
@@ -133,11 +158,15 @@ export class DocumentsService {
         toLocationId: input.toLocationId ?? null,
         supplierId: input.supplierId ?? null,
         customerId: input.customerId ?? null,
+        saleKind: input.saleKind ?? null,
         currency: input.currency,
         rate: input.rate,
         subtotal: input.subtotal ?? 0,
+        discountTotal: input.discountTotal ?? 0,
+        discountById: input.discountById ?? null,
         total: input.total ?? 0,
         costTotal: input.costTotal ?? 0,
+        dueDate: input.dueDate ?? null,
         expenseKind: input.expenseKind ?? null,
         writeOffReason: input.writeOffReason ?? null,
         note: input.note ?? null,
@@ -202,6 +231,62 @@ export class DocumentsService {
       DO UPDATE SET debt = "SupplierBalance".debt + EXCLUDED.debt`;
   }
 
+  /**
+   * Mijoz balansi qatorini (yo'q bo'lsa yaratib) `FOR UPDATE` bilan qulflaydi va qaytaradi.
+   * Mijoz qarzi/avansini o'zgartiruvchi har hujjat ledger yozishdan OLDIN shuni chaqiradi —
+   * parallel savdolar bir avansni ikki marta ishlata olmaydi (FR-SAV-10, NFR-06).
+   */
+  async lockCustomerBalance(
+    tx: Tx,
+    companyId: string,
+    customerId: string,
+    currency: Currency,
+  ): Promise<{ debt: Prisma.Decimal; advance: Prisma.Decimal }> {
+    await tx.$executeRaw`
+      INSERT INTO "CustomerBalance" ("customerId", currency, "companyId", debt, advance)
+      VALUES (${customerId}::uuid, ${currency}::"Currency", ${companyId}::uuid, 0, 0)
+      ON CONFLICT ("customerId", currency) DO NOTHING`;
+    const rows = await tx.$queryRaw<{ debt: Prisma.Decimal; advance: Prisma.Decimal }[]>`
+      SELECT debt, advance FROM "CustomerBalance"
+      WHERE "customerId" = ${customerId}::uuid AND currency = ${currency}::"Currency"
+      FOR UPDATE`;
+    return rows[0];
+  }
+
+  /**
+   * Mijoz qarzi yoki avansi harakati: ledger yozuvi (ishorali) va balans keshi.
+   * Balans avval `lockCustomerBalance` bilan qulflangan bo'lishi kerak.
+   */
+  async addCustomerLedger(
+    tx: Tx,
+    companyId: string,
+    documentId: string,
+    customerId: string,
+    kind: LedgerKind,
+    currency: Currency,
+    amount: Prisma.Decimal,
+    dueDate: Date | null = null,
+  ): Promise<void> {
+    if (amount.isZero()) return;
+    await tx.counterpartyLedger.create({
+      data: {
+        id: uuidv7(),
+        companyId,
+        documentId,
+        customerId,
+        kind,
+        currency,
+        amount,
+        dueDate,
+      },
+    });
+    const field = kind === LedgerKind.DEBT ? 'debt' : 'advance';
+    await tx.customerBalance.update({
+      where: { customerId_currency: { customerId, currency } },
+      data: { [field]: { increment: amount } },
+    });
+  }
+
   async logPost(
     tx: Tx,
     user: AuthUser,
@@ -223,17 +308,33 @@ export class DocumentsService {
 
   /**
    * Hujjat yaratuvchi POST: Idempotency-Key bilan bir marta bajariladi, so'ng to'liq hujjat
-   * (chaqiruvchining ruxsatlari bo'yicha) qaytariladi.
+   * (chaqiruvchining ruxsatlari bo'yicha) qaytariladi. Kalit yozuvi hujjat bilan bitta
+   * tranzaksiyada saqlanadi (IdempotencyService).
    */
-  async post(
+  post(
     user: AuthUser,
-    idempotencyKey: string,
+    idem: IdempotencyRequest,
     create: (tx: Tx) => Promise<string>,
   ): Promise<DocumentView> {
-    const id = await this.idempotency.run(user, idempotencyKey, () =>
-      this.prisma.$transaction((tx) => create(tx), DOCUMENT_TX_OPTIONS),
+    return this.postWith(user, idem, create, (tx, id) => this.get(user, id, tx));
+  }
+
+  /** `post` ning umumiy shakli: javob ko'rinishini chaqiruvchi beradi (masalan, savdo). */
+  postWith<T>(
+    user: AuthUser,
+    idem: IdempotencyRequest,
+    create: (tx: Tx) => Promise<string>,
+    view: (tx: Tx, id: string) => Promise<T>,
+  ): Promise<T> {
+    return this.idempotency.execute<T>(
+      user,
+      idem,
+      (fn) => withDeadlockRetry(() => this.prisma.$transaction(fn, DOCUMENT_TX_OPTIONS)),
+      async (tx) => {
+        const documentId = await create(tx);
+        return { documentId, body: await view(tx, documentId) };
+      },
     );
-    return this.get(user, id);
   }
 
   async get(user: AuthUser, id: string, tx: Tx = this.prisma): Promise<DocumentView> {
@@ -283,148 +384,226 @@ export class DocumentsService {
     user: AuthUser,
     id: string,
     note: string,
-    idempotencyKey: string,
+    idem: IdempotencyRequest,
   ): Promise<DocumentView> {
-    return this.post(user, idempotencyKey, async (tx) => {
-      const cid = user.companyId;
-      // Bir vaqtda ikki bekor qilishni oldini olish uchun asl hujjat qulflanadi.
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "Document" WHERE id = ${id}::uuid AND "companyId" = ${cid}::uuid FOR UPDATE`;
-      if (!locked.length) throw notFound('Document not found');
-      const original = await tx.document.findUniqueOrThrow({
-        where: { id },
-        include: {
-          lines: { orderBy: { id: 'asc' } },
-          payments: { orderBy: { id: 'asc' } },
-          ledger: { orderBy: { id: 'asc' } },
-        },
+    return this.post(user, idem, (tx) => this.cancelInTx(tx, user, id, note));
+  }
+
+  /**
+   * Bekor qilishning o'zi (tranzaksiya ichida) — REVERSAL hujjati id'sini qaytaradi.
+   * `allowOpening` — boshlang'ich qoldiq hujjatini faqat import rollback bekor qiladi (FR-TIZ-09).
+   */
+  async cancelInTx(
+    tx: Tx,
+    user: AuthUser,
+    id: string,
+    note: string,
+    opts: { allowOpening?: boolean } = {},
+  ): Promise<string> {
+    const cid = user.companyId;
+    // Bir vaqtda ikki bekor qilishni oldini olish uchun asl hujjat qulflanadi.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Document" WHERE id = ${id}::uuid AND "companyId" = ${cid}::uuid FOR UPDATE`;
+    if (!locked.length) throw notFound('Document not found');
+    const original = await tx.document.findUniqueOrThrow({
+      where: { id },
+      include: {
+        lines: { orderBy: { id: 'asc' } },
+        payments: { orderBy: { id: 'asc' } },
+      },
+    });
+
+    if (original.type === DocumentType.REVERSAL) {
+      throw new BusinessError('ALREADY_CANCELLED', 'A reversal document cannot be cancelled');
+    }
+    if (original.status === DocumentStatus.CANCELLED) throw new BusinessError('ALREADY_CANCELLED');
+    const openingAllowed = opts.allowOpening && original.type === DocumentType.OPENING_BALANCE;
+    if (!CANCELLABLE.has(original.type) && !openingAllowed) {
+      throw validationError('id', `Cancelling ${original.type} documents is not supported yet`);
+    }
+    await this.assertNoDependents(tx, cid, original);
+
+    if (original.type === DocumentType.PURCHASE || original.type === DocumentType.OPENING_BALANCE) {
+      const batches = await tx.batch.findMany({
+        where: { companyId: cid, sourceLine: { documentId: id } },
+        select: { id: true },
       });
+      const used = await this.stock.hasForeignMovements(
+        tx,
+        cid,
+        batches.map((b) => b.id),
+        id,
+      );
+      if (used) throw new BusinessError('BATCH_HAS_SALES');
+    }
 
-      if (original.type === DocumentType.REVERSAL) {
-        throw new BusinessError('ALREADY_CANCELLED', 'A reversal document cannot be cancelled');
-      }
-      if (original.status === DocumentStatus.CANCELLED)
-        throw new BusinessError('ALREADY_CANCELLED');
-      if (!CANCELLABLE.has(original.type)) {
-        throw validationError('id', `Cancelling ${original.type} documents is not supported yet`);
-      }
+    const now = new Date();
+    const rate = await this.rateFor(tx, now);
+    const neg = (v: Prisma.Decimal) => v.negated();
+    const reversal = await this.createHeader(tx, user, {
+      type: DocumentType.REVERSAL,
+      documentDate: now,
+      currency: original.currency,
+      rate,
+      locationId: original.locationId,
+      toLocationId: original.toLocationId,
+      supplierId: original.supplierId,
+      customerId: original.customerId,
+      saleKind: original.saleKind,
+      subtotal: neg(original.subtotal),
+      discountTotal: neg(original.discountTotal),
+      total: neg(original.total),
+      costTotal: neg(original.costTotal),
+      expenseKind: original.expenseKind,
+      writeOffReason: original.writeOffReason,
+      note,
+      relatedDocId: original.id,
+      reversalOfId: original.id,
+    });
 
-      if (original.type === DocumentType.PURCHASE) {
-        const batches = await tx.batch.findMany({
-          where: { companyId: cid, sourceLine: { documentId: id } },
-          select: { id: true },
-        });
-        const used = await this.stock.hasForeignMovements(
-          tx,
-          cid,
-          batches.map((b) => b.id),
-          id,
-        );
-        if (used) throw new BusinessError('BATCH_HAS_SALES');
-      }
+    const lineMap = new Map<string, string>();
+    const lineIndex = new Map<string, number>();
+    const reversedLines = original.lines.map((l, i) => {
+      const newId = uuidv7();
+      lineMap.set(l.id, newId);
+      lineIndex.set(l.id, i);
+      return {
+        id: newId,
+        companyId: cid,
+        documentId: reversal.id,
+        productId: l.productId,
+        mode: l.mode,
+        lineGroup: l.lineGroup,
+        size: l.size,
+        quantity: -l.quantity,
+        listPrice: l.listPrice,
+        unitPrice: l.unitPrice,
+        discountAmount: neg(l.discountAmount),
+        amount: neg(l.amount),
+        costAmount: neg(l.costAmount),
+        sourceLineId: l.id,
+        isIncoming: l.isIncoming,
+      };
+    });
+    if (reversedLines.length) await tx.documentLine.createMany({ data: reversedLines });
 
-      const now = new Date();
-      const rate = await this.rateFor(tx, now);
-      const neg = (v: Prisma.Decimal) => v.negated();
-      const reversal = await this.createHeader(tx, user, {
-        type: DocumentType.REVERSAL,
-        documentDate: now,
-        currency: original.currency,
-        rate,
-        locationId: original.locationId,
-        toLocationId: original.toLocationId,
-        supplierId: original.supplierId,
-        customerId: original.customerId,
-        subtotal: neg(original.subtotal),
-        total: neg(original.total),
-        costTotal: neg(original.costTotal),
-        expenseKind: original.expenseKind,
-        writeOffReason: original.writeOffReason,
-        note,
-        relatedDocId: original.id,
-        reversalOfId: original.id,
-      });
+    await this.stock.reverseDocumentMovements(tx, {
+      companyId: cid,
+      originalDocumentId: id,
+      reversalDocumentId: reversal.id,
+      lineMap,
+      lineIndex,
+    });
 
-      const lineMap = new Map<string, string>();
-      const lineIndex = new Map<string, number>();
-      const reversedLines = original.lines.map((l, i) => {
-        const newId = uuidv7();
-        lineMap.set(l.id, newId);
-        lineIndex.set(l.id, i);
-        return {
-          id: newId,
+    if (original.payments.length) {
+      await tx.payment.createMany({
+        data: original.payments.map((p) => ({
+          id: uuidv7(),
           companyId: cid,
           documentId: reversal.id,
-          productId: l.productId,
-          mode: l.mode,
-          lineGroup: l.lineGroup,
-          size: l.size,
-          quantity: -l.quantity,
-          listPrice: l.listPrice,
-          unitPrice: l.unitPrice,
-          discountAmount: neg(l.discountAmount),
-          amount: neg(l.amount),
-          costAmount: neg(l.costAmount),
-          sourceLineId: l.id,
-          isIncoming: l.isIncoming,
-        };
+          method: p.method,
+          currency: p.currency,
+          amount: neg(p.amount),
+        })),
       });
-      if (reversedLines.length) await tx.documentLine.createMany({ data: reversedLines });
+    }
+    await this.ledger.reverseDocument(tx, cid, id, reversal.id);
 
-      await this.stock.reverseDocumentMovements(tx, {
+    await tx.document.update({ where: { id }, data: { status: DocumentStatus.CANCELLED } });
+    await this.audit.log(
+      {
         companyId: cid,
-        originalDocumentId: id,
-        reversalDocumentId: reversal.id,
-        lineMap,
-        lineIndex,
-      });
-
-      if (original.payments.length) {
-        await tx.payment.createMany({
-          data: original.payments.map((p) => ({
-            id: uuidv7(),
-            companyId: cid,
-            documentId: reversal.id,
-            method: p.method,
-            currency: p.currency,
-            amount: neg(p.amount),
-          })),
-        });
-      }
-      for (const entry of original.ledger) {
-        if (entry.supplierId && entry.kind === LedgerKind.DEBT) {
-          await this.addSupplierDebt(
-            tx,
-            cid,
-            reversal.id,
-            entry.supplierId,
-            entry.currency,
-            neg(entry.amount),
-          );
-        } else {
-          throw new Error(`Unsupported ledger entry ${entry.id} on cancel`);
-        }
-      }
-
-      await tx.document.update({ where: { id }, data: { status: DocumentStatus.CANCELLED } });
-      await this.audit.log(
-        {
-          companyId: cid,
-          userId: user.userId,
-          action: 'document.cancel',
-          entityType: 'Document',
-          entityId: id,
-          payload: {
-            type: original.type,
-            number: original.number,
-            reversalId: reversal.id,
-            reversalNumber: reversal.number,
-            note,
-          },
+        userId: user.userId,
+        action: 'document.cancel',
+        entityType: 'Document',
+        entityId: id,
+        payload: {
+          type: original.type,
+          number: original.number,
+          reversalId: reversal.id,
+          reversalNumber: reversal.number,
+          note,
         },
-        tx,
-      );
-      return reversal.id;
-    });
+      },
+      tx,
+    );
+    return reversal.id;
   }
+
+  /**
+   * Bog'liq hujjatlari bor hujjat bekor qilinmaydi (409 HAS_DEPENDENT_DOCUMENTS):
+   *  - savdo — tasdiqlangan qaytarish yoki almashtirish bo'lsa (aks holda pul ikki marta qaytadi);
+   *  - almashtirish — berilgan tovar keyin qaytarilgan bo'lsa;
+   *  - qaytarish — unga bog'langan brak hujjati tasdiqlangan bo'lsa (FR-QAY-07).
+   */
+  private async assertNoDependents(
+    tx: Tx,
+    companyId: string,
+    original: { id: string; type: DocumentType },
+  ): Promise<void> {
+    let dependents: { id: string; number: string; type: DocumentType }[] = [];
+    if (original.type === DocumentType.SALE) {
+      dependents = await tx.document.findMany({
+        where: {
+          companyId,
+          relatedDocId: original.id,
+          status: DocumentStatus.POSTED,
+          type: { in: [DocumentType.SALE_RETURN, DocumentType.EXCHANGE] },
+        },
+        select: { id: true, number: true, type: true },
+      });
+    } else if (original.type === DocumentType.EXCHANGE) {
+      dependents = await tx.document.findMany({
+        where: {
+          companyId,
+          status: DocumentStatus.POSTED,
+          type: { in: [DocumentType.SALE_RETURN, DocumentType.EXCHANGE] },
+          lines: { some: { sourceLine: { documentId: original.id } } },
+        },
+        select: { id: true, number: true, type: true },
+      });
+    } else if (original.type === DocumentType.SALE_RETURN) {
+      dependents = await tx.document.findMany({
+        where: {
+          companyId,
+          relatedDocId: original.id,
+          status: DocumentStatus.POSTED,
+          type: DocumentType.WRITE_OFF,
+        },
+        select: { id: true, number: true, type: true },
+      });
+    }
+    if (dependents.length) {
+      throw new BusinessError(
+        'HAS_DEPENDENT_DOCUMENTS',
+        'Cancel the dependent documents first',
+        dependents.map((d) => ({ documentId: d.id, number: d.number, type: d.type })),
+      );
+    }
+  }
+}
+
+/**
+ * Postgres deadlock (40P01) yoki yozish ziddiyatida (Prisma P2034) tranzaksiyani qayta
+ * bajaradi (3 marta). Turli tartibda qulf oladigan parallel hujjatlar uchun zaxira.
+ */
+export async function withDeadlockRetry<T>(run: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await run();
+    } catch (err) {
+      if (i >= attempts || !isRetryableTxError(err)) throw err;
+      await new Promise((r) => setTimeout(r, 20 * i + Math.floor(Math.random() * 30)));
+    }
+  }
+}
+
+function isRetryableTxError(err: unknown): boolean {
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === 'P2034') return true;
+    const meta = err.meta as { code?: unknown } | undefined;
+    if (meta && (meta.code === '40P01' || meta.code === '40001')) return true;
+  }
+  const message = err instanceof Error ? err.message : '';
+  return /deadlock detected|could not serialize access/i.test(message);
 }

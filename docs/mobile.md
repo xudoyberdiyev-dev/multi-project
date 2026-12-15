@@ -146,3 +146,23 @@ shared lint/typecheck/test, mobil lint, typecheck, test, Android va iOS bundle.
   `arrayBuffer`, secure-store va biometrika faqat unit testlarda soxta obyektlar bilan tekshirildi.
   Birinchi haqiqiy qurilma sinovida tekshirish kerak.
 - EAS build profillari, ikonka/splash, do'konlarga chiqarish.
+
+## 8. Ranglar (egasi tanlagan, 15-dekabr)
+
+Yo'nalish: zamonaviy oq fon + binafsha urg'u (`#7C3AED`), burchak radiusi 10. Ekranlar tuzilishi
+o'zgarmadi — faqat ranglar tokenlarga o'tkazildi.
+
+- **Yagona manba:** `packages/shared/src/theme.ts` (`palette`, `theme.radius`). Rangni shu yerda
+  o'zgartiring. `apps/mobile/src/theme.ts` undan ekranlar ishlatadigan nomlarni beradi: `primary`,
+  `primaryHover`, `primaryActive`, `primarySoft`, `primaryBorder`, `primaryText`, `bg`, `card`,
+  `border`, `text`, `text2`, `text3` (`muted` = `text2`), `success/successBg` (to'langan),
+  `warning/warningBg` (nasiya), `danger/dangerBg` (qarz, xato).
+- Ekranlarda qattiq yozilgan hex rang yo'q — hammasi `colors.*` orqali. Pastki tab: faol — `primary`,
+  nofaol — `text3`. Navigatsiya mavzusi (sarlavha foni/matni — `card`/`text`, urg'u — `primary`),
+  `Switch` va "tortib yangilash" ham tokenlardan.
+- Web panel xuddi shu qiymatlarni CSS o'zgaruvchilari sifatida saqlaydi (`apps/web/src/app/globals.css`,
+  docs/web-panel.md §11); ikkalasi bir xilligini web testi tekshiradi.
+- **Shrift:** mobil hozircha tizim shriftida (Android — Roboto, iOS — SF). Inter uchun
+  `expo-font` + `@expo-google-fonts/inter` kerak va har bir matn uslubiga `fontFamily` (har bir
+  qalinlik alohida shrift nomi: `Inter_400Regular`, `Inter_600SemiBold`, …) qo'yish lozim — bu
+  ko'rinishni o'zgartiradigan alohida ish, egasi qaroriga qoldirildi. Shrift nomi `theme.fontFamily` da.

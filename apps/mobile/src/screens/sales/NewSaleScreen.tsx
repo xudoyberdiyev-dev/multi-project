@@ -16,6 +16,7 @@ import {
   validatePaymentSplit,
   type SaleDraft,
 } from '@multishop/shared/sale/cart';
+import { resolveBarcodeScan } from '@multishop/shared/sale/scan';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
@@ -28,11 +29,14 @@ import {
   addPayment,
   addToDraft,
   defaultLocation,
+  nextKey,
   previewLine,
   removeItem,
   setItemDiscount,
   setItemQuantity,
 } from '../../sale/cart-ops';
+import { BarcodeScannerModal } from '../../scanner/BarcodeScanner';
+import { lookupBarcode } from '../../scanner/scan-gate';
 import { useEndpoints } from '../../services';
 import { space } from '../../theme';
 import {
@@ -59,7 +63,8 @@ import { CustomerPicker } from './CustomerPicker';
 type Props = NativeStackScreenProps<SalesStackParams, 'NewSale'>;
 
 /**
- * S-21…S-25 Tezkor savdo: tur, joy, mijoz, valyuta → tovar qidiruvi (nom/artikul/brend; skaner-klaviatura artikulni yozadi)
+ * S-21…S-25 Tezkor savdo: tur, joy, mijoz, valyuta → tovar qidiruvi (nom/artikul/brend; shtrix-kod —
+ * kamera skaneri yoki qo'lda/skaner-klaviatura bilan yozilgan kod, aniq mos kelsa darhol savatga)
  * → savat → har o'zgarishda `POST /sales/preview` (300 ms kechikish) → to'lov → `POST /sales`
  * (Idempotency-Key). Narx, chegirma, avans, qarz — faqat serverdan.
  */
@@ -76,6 +81,12 @@ export function NewSaleScreen({ navigation }: Props) {
   const [customer, setCustomer] = useState<Pick<Customer, 'id' | 'name'> | null>(null);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Product | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanNote, setScanNote] = useState<{
+    tone: 'success' | 'warning' | 'danger';
+    text: string;
+  } | null>(null);
+  const [scanError, setScanError] = useState<unknown>(null);
   const q = useDebounced(query.trim());
 
   // Joy: tur bo'yicha standart (chakana — do'kon, ulgurji — ombor).
@@ -146,7 +157,50 @@ export function NewSaleScreen({ navigation }: Props) {
       allowPackOpening: false,
     }));
 
-  const onSearchSubmit = () => {
+  /**
+   * Shtrix-kod: savatga darhol (1 qadoq / juft / dona) yoki usul tanlash paneli. `typed` — qidiruv
+   * maydonidan: kod topilmasa oddiy matnli qidiruv davom etadi (artikul ham raqamli bo'lishi mumkin).
+   * Qaytaradi: kod ishlandi (true) yoki matnli qidiruvga qoldirildi (false).
+   */
+  const handleCode = async (raw: string, typed: boolean): Promise<boolean> => {
+    setScanNote(null);
+    setScanError(null);
+    try {
+      const r = await resolveBarcodeScan(raw, (code) => lookupBarcode(api, code), nextKey());
+      if (r.kind === 'notBarcode' || (typed && r.kind === 'notFound')) return false;
+      if (r.kind === 'item') {
+        update((d) => addToDraft(d, r.item));
+        setScanNote({
+          tone: 'success',
+          text: t('sales.scanAdded', { product: productLabel(r.item.product) }),
+        });
+      } else if (r.kind === 'product') {
+        setPicked(r.product);
+        setScanNote({
+          tone: 'warning',
+          text: t('sales.scanChoose', { product: productLabel(r.product) }),
+        });
+      } else {
+        setScanNote({ tone: 'danger', text: t('sales.scanNotFound', { code: r.code }) });
+      }
+      return true;
+    } catch (e) {
+      setScanError(e);
+      return true;
+    }
+  };
+
+  const onScanned = (code: string) => {
+    setScanOpen(false);
+    void handleCode(code, false);
+  };
+
+  const onSearchSubmit = async () => {
+    const typed = query.trim();
+    if (typed && (await handleCode(typed, true))) {
+      setQuery('');
+      return;
+    }
     const items = products.data?.items ?? [];
     if (items.length === 1) {
       setPicked(items[0]!);
@@ -191,9 +245,22 @@ export function NewSaleScreen({ navigation }: Props) {
           onChangeText={setQuery}
           placeholder={t('sales.searchProduct')}
           autoCapitalize="none"
-          onSubmitEditing={onSearchSubmit}
+          onSubmitEditing={() => void onSearchSubmit()}
           testID="sale-product-search"
         />
+        <Button
+          title={t('sales.scan')}
+          variant="secondary"
+          onPress={() => setScanOpen(true)}
+          testID="sale-scan"
+        />
+        <BarcodeScannerModal
+          visible={scanOpen}
+          onClose={() => setScanOpen(false)}
+          onCode={onScanned}
+        />
+        {scanNote ? <Banner tone={scanNote.tone} text={scanNote.text} /> : null}
+        {scanError ? <ErrorView error={scanError} /> : null}
         {q && products.isLoading ? <Loading /> : null}
         {q && products.data?.items.length === 0 ? <Empty text={t('sales.noProducts')} /> : null}
         {q

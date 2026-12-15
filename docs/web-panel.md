@@ -137,7 +137,7 @@ O'zbek lotin (asosiy) va kirill (FR-TIZ-08). Hamma matn `src/messages/uz-Latn.js
 | S-90 | Import: yuklash, natija/xatolar, qo'llash, bekor qilish | `/import` | tayyor |
 | S-91 | Audit jurnali | `/audit` | tayyor |
 
-## 7. Backend shartnomasi (Sprint 3–5)
+## 7. Backend shartnomasi (Sprint 3–6)
 
 `types.ts`/`endpoints.ts` backend kodidan (`apps/api/src`, docs/sprint-3…5.md) olingan, `@assumed`
 belgilari yo'q. Panel uchun muhim joylar:
@@ -160,6 +160,9 @@ belgilari yo'q. Panel uchun muhim joylar:
 | `GET/PUT /settings/sms-template` | `{text, variables (qavssiz nomlar), isDefault, updatedAt, provider}`; `provider: log` — SMS ulanmagan |
 | `POST /customers/{id}/sms`, `GET /customers/{id}/sms` | `{currency?}` → 201 `SmsMessage[]` (qarzli har valyuta uchun); tarix kartochkada |
 | `GET /imports`, `GET /imports/template?format=xlsx\|csv&section=stock\|customers\|suppliers` | ro'yxat va shablonlar; yuklashda darhol tekshiriladi (`UPLOADED` ishlatilmaydi), xatolarda `sheet`; summary — bo'limlar bo'yicha |
+| `GET /products/barcode/{code}` (Sprint 6) | skaner uchun aniq qidiruv (`catalog.view`): `{product, match: {code, unit: PACK\|UNIT, size}}`; kod noto'g'ri — 400, topilmadi — 404 (`lookupOrNull` → null); GTIN ko'rinishlari teng (UPC-A ↔ EAN-13 ↔ UPC-E). `GET /products?q=` va `GET /stock?q=` ham kodga aniq mos keladi |
+| `POST /products`, `PATCH /products/{id}` — `barcodes` (Sprint 6) | `barcodes?: [{code, unit, size?}]` (≤ 100); PATCH da berilsa ro'yxat to'liq almashtiriladi, berilmasa o'zgarmaydi (panel faqat javobda `barcodes` bo'lsa yuboradi). `Product.barcodes[]`. Band kod — 409 `BARCODE_TAKEN` (`errors[{code, productId}]`), qoida xatosi — 400 `barcodes.{i}.code\|unit\|size`. Kod qoidasi — `@multishop/shared/barcode` (docs/sprint-6.md) |
+| `POST /me/push-devices`, `DELETE /me/push-devices/{token}` (Sprint 6) | faqat mobil ilova: Expo push tokeni (upsert, 200) va o'chirish (204). Web panel ishlatmaydi |
 | Fayllar | tovar rasmi `GET /files/{id}` (token) → `/api/bff/files/{id}`; logotip — imzolangan `logoUrl` (`PUBLIC_API_URL` bo'lmasa nisbiy `/api/v1/files/{id}/content?exp&sig`) → `/api/bff/files/{id}/content?…` (`lib/api/files.ts`); BFF so'rov satrini o'zgartirmaydi, cookie bo'lmasa ham ishlaydi |
 
 Xato kodlari (`apps/api/src/common/errors/error-codes.ts`) hammasi `messages/uz-*.json` da
@@ -188,7 +191,8 @@ tafsilot satrlari chiqadi (`@multishop/shared/problem`).
 
 ## 9. Qolgan ishlar
 
-- S-81 chek va termo-printer sozlamalari, chekni Telegram orqali ulashish (S-26).
+- S-81 chek va termo-printer sozlamalari, chekni Telegram orqali ulashish (S-26) — Sprint 6 da ham
+  qilinmadi (ochiq ish).
 - Hisobotlarni Excel'ga eksport; hisobot ustunlarini maxsus ko'rinishda chiqarish (hozir umumiy jadval).
 - Xabarnomalar real vaqtda (hozir badge 60 s da so'raladi).
 - Brauzer E2E testlari (Playwright); hozircha BFF darajasidagi smoke (§10).

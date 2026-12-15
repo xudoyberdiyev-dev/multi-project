@@ -22,6 +22,7 @@ import { LocationsModule } from './locations/locations.module';
 import { MeModule } from './me/me.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { PushModule } from './push/push.module';
 import { SalesModule } from './sales/sales.module';
 import { SettlementsModule } from './settlements/settlements.module';
 import { SmsCoreModule } from './sms/sms-core.module';
@@ -68,6 +69,7 @@ import { WarehouseModule } from './warehouse/warehouse.module';
     CompanyModule,
     ReportsModule,
     DashboardModule,
+    PushModule,
     NotificationsModule,
     ReceiptsModule,
     ImportsModule,

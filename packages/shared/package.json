@@ -9,10 +9,12 @@
     "./money": "./src/money.ts",
     "./format": "./src/format.ts",
     "./idempotency": "./src/idempotency.ts",
+    "./barcode": "./src/barcode.ts",
     "./problem": "./src/problem.ts",
     "./reports": "./src/reports.ts",
     "./notifications": "./src/notifications.ts",
     "./sale/cart": "./src/sale/cart.ts",
+    "./sale/scan": "./src/sale/scan.ts",
     "./i18n/translit": "./src/i18n/translit.ts",
     "./i18n/translate": "./src/i18n/translate.ts",
     "./theme": "./src/theme.ts"

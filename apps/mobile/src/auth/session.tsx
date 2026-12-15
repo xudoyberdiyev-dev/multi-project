@@ -34,7 +34,7 @@ export interface Session {
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const { api, endpoints, pins, deviceName, onSessionExpired } = useServices();
+  const { api, endpoints, pins, push, deviceName, onSessionExpired } = useServices();
   const queryClient = useQueryClient();
   const { setLocale: setUiLocale } = useI18n();
   const [status, setStatus] = useState<SessionStatus>('loading');
@@ -115,6 +115,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         signedIn(await endpoints.me.get());
       },
       async logout(why = null) {
+        // Sessiya hali tirik: push tokeni serverdan o'chiriladi (xato chiqishni to'xtatmaydi).
+        await push.unregister().catch(() => undefined);
         await api.logout();
         await signOutLocal(why);
       },
@@ -134,6 +136,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       api,
       deviceName,
       pins,
+      push,
       queryClient,
       signedIn,
       endpoints,

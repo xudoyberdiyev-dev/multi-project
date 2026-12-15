@@ -200,7 +200,8 @@
     "returnLine": "{line}-қатор, ўлчам {size}: қайтариш {requested}, мумкин {available}",
     "packOpenLine": "{product}: {packs} та қадоқ очилади",
     "overpaymentLine": "Қарз {debt} {currency}, тўлов {amount} {currency}",
-    "dependentLine": "Боғлиқ ҳужжат № {number}"
+    "dependentLine": "Боғлиқ ҳужжат № {number}",
+    "BARCODE_TAKEN": "Бу штрих-код бошқа товарга бириктирилган"
   },
   "duplicate": {
     "title": "Телефон такрорланмоқда",
@@ -304,6 +305,10 @@
       "QUEUED": "Навбатда",
       "SENT": "Юборилди",
       "FAILED": "Хато"
+    },
+    "barcodeUnit": {
+      "PACK": "Қадоқ",
+      "UNIT": "Жуфт / дона"
     }
   },
   "rate": {
@@ -381,7 +386,18 @@
     "inUse": "Ишлатилмоқда",
     "inUseHint": "Моделга бириктирилган — таҳрирлаб бўлмайди, янгисини яратинг",
     "noBrand": "Брендсиз",
-    "productCreated": "Модел яратилди"
+    "productCreated": "Модел яратилди",
+    "barcodes": "Штрих-кодлар",
+    "barcodesHint": "EAN/UPC (8, 12, 13 ёки 14 рақам, назорат рақами билан) ёки ички код (4–32 белги: А–З, 0–9, -). Сканер билан тўғридан-тўғри майдонга ўқитинг.",
+    "barcode": "Штрих-код",
+    "barcodeUnit": "Бирлик",
+    "addBarcode": "Штрих-код қўшиш",
+    "barcodeInvalid": "Код нотўғри: 8/12/13/14 рақам ёки 4–32 белги (А–З, 0–9, -)",
+    "barcodeCheckDigit": "Назорат рақами нотўғри — кодни қайта ўқитинг",
+    "barcodeDuplicate": "Бу код рўйхатда такрорланган",
+    "barcodeSizeRequired": "Жуфт коди учун ўлчамни танланг",
+    "barcodePackOnly": "Қадоқ коди фақат қадоқли товар учун",
+    "openByBarcode": "Штрих-код бўйича топилди"
   },
   "locations": {
     "title": "Жойлар",
@@ -541,7 +557,11 @@
     "kindDefaultLocation": "Улгуржи — омбор, чакана — дўкон одатий",
     "defective": "Брак",
     "defectiveHint": "Брак белгиланган жуфтлар қолдиққа қайтмайди — брак ҳужжати ёзилади",
-    "halfPackOpeningLine": "{product}, ярим қадоқ: {count} та қадоқ очилади"
+    "halfPackOpeningLine": "{product}, ярим қадоқ: {count} та қадоқ очилади",
+    "scanHint": "Сканер билан штрих-кодни ўқитинг — товар саватга дарҳол қўшилади",
+    "scanAdded": "Саватга қўшилди: {name}",
+    "scanNotFound": "{code} штрих-коди бўйича товар топилмади",
+    "scanChoose": "Товар топилди — сотиш усулини танланг"
   },
   "customers": {
     "title": "Мижозлар",

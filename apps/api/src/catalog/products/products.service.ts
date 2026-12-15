@@ -7,6 +7,8 @@ import { BusinessError } from '../../common/errors/business-error';
 import { DEFAULT_LIMIT, decodeCursor, encodeCursor, Page } from '../../common/pagination/cursor';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StockQueryService } from '../../stock/stock-query.service';
+import { barcodeCandidates, validateBarcode } from '../barcodes/barcode-rules';
+import { dropIncompatibleBarcodes, replaceBarcodes } from '../barcodes/product-barcodes';
 import {
   AttributeValueInput,
   ProductInput,
@@ -14,7 +16,13 @@ import {
   ProductPatch,
   ProductPricesInput,
 } from '../dto/product.dto';
-import { Product, productInclude, toProduct } from './product.mapper';
+import { Product, ProductBarcode, productInclude, toProduct } from './product.mapper';
+
+export interface BarcodeLookup {
+  product: Product;
+  /** Topilgan kod va u bildiradigan birlik (qadoq yoki o'lcham). */
+  match: ProductBarcode;
+}
 
 type Tx = Prisma.TransactionClient;
 
@@ -34,9 +42,15 @@ export class ProductsService {
     if (query.categoryId) and.push({ categoryId: query.categoryId });
     if (query.q) {
       const contains = { contains: query.q, mode: 'insensitive' as const };
-      and.push({
-        OR: [{ name: contains }, { article: contains }, { brand: { name: contains } }],
-      });
+      const or: Prisma.ProductWhereInput[] = [
+        { name: contains },
+        { article: contains },
+        { brand: { name: contains } },
+      ];
+      // Shtrix-kod — faqat aniq moslik (teng kuchli GTIN ko'rinishlari bilan).
+      const codes = barcodeCandidates(query.q);
+      if (codes.length) or.push({ barcodes: { some: { code: { in: codes } } } });
+      and.push({ OR: or });
     }
     if (query.cursor) {
       const c = decodeCursor(query.cursor, ['n', 'i']);
@@ -70,6 +84,23 @@ export class ProductsService {
     if (!row) throw notFound('Product not found');
     const units = await this.stock.totalUnitsByProduct(user.companyId, [row.id]);
     return toProduct(row, units.get(row.id) ?? 0);
+  }
+
+  /**
+   * GET /products/barcode/{code}: aniq qidiruv. Kod teng kuchli GTIN ko'rinishlari bilan
+   * solishtiriladi (UPC-A ↔ EAN-13 0 bilan, UPC-E ↔ UPC-A); avval aynan mos kelgani.
+   */
+  async findByBarcode(user: AuthUser, raw: string): Promise<BarcodeLookup> {
+    const check = validateBarcode(raw);
+    if (!check.ok) throw validationError('code', `invalid barcode (${check.error})`);
+    const rows = await this.prisma.productBarcode.findMany({
+      where: { companyId: user.companyId, code: { in: barcodeCandidates(check.code) } },
+      select: { productId: true, code: true, unit: true, size: true },
+    });
+    const hit = rows.find((r) => r.code === check.code) ?? rows[0];
+    if (!hit) throw notFound('Barcode not found');
+    const product = await this.get(user, hit.productId);
+    return { product, match: { code: hit.code, unit: hit.unit, size: hit.size } };
   }
 
   async create(user: AuthUser, input: ProductInput): Promise<Product> {
@@ -109,6 +140,18 @@ export class ProductsService {
           },
         },
       });
+      if (input.barcodes?.length) {
+        await replaceBarcodes(
+          tx,
+          {
+            companyId: cid,
+            productId: row.id,
+            unitKind: input.unitKind,
+            packConfigId: input.packConfigId ?? null,
+          },
+          input.barcodes,
+        );
+      }
       await this.audit.log(
         {
           companyId: cid,
@@ -196,6 +239,12 @@ export class ProductsService {
           ...priceReset,
         },
       });
+      const barcodeTarget = { companyId: cid, productId: id, unitKind, packConfigId };
+      if (input.barcodes !== undefined) {
+        await replaceBarcodes(tx, barcodeTarget, input.barcodes);
+      } else if (kindChanged) {
+        await dropIncompatibleBarcodes(tx, barcodeTarget);
+      }
       await this.audit.log(
         {
           companyId: cid,

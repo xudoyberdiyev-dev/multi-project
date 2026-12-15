@@ -10,8 +10,21 @@ import { ErrorBox, MoneyText, SuccessBox } from '@/components/common';
 import { CurrencySelect } from '@/components/pickers';
 import { Button, Card, Checkbox, Field, Input, Select, Table, Td, Th } from '@/components/ui';
 import { catalogApi } from '@/lib/api/endpoints';
+import {
+  barcodeDraftErrors,
+  emptyBarcode,
+  toBarcodeInput,
+  toDrafts,
+  type BarcodeDraft,
+} from '@/lib/barcodes';
 import { fileUrl } from '@/lib/api/files';
-import type { Currency, Product, ProductSize, UnitKind } from '@multishop/shared/api-types';
+import type {
+  BarcodeUnit,
+  Currency,
+  Product,
+  ProductSize,
+  UnitKind,
+} from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
 import { isValidMoneyInput, parseMoneyInput } from '@multishop/shared/money';
@@ -68,9 +81,16 @@ export function ProductEditor({ product }: { product?: Product }) {
   });
   const categoryId = form.watch('categoryId');
   const unitKind = form.watch('unitKind');
+  const packConfigId = form.watch('packConfigId');
   const { data: attributes = [] } = useAttributes(categoryId);
+  // Shtrix-kodlar (Sprint 6): eski API javobida `barcodes` bo'lmasa — yubormaymiz (o'chirib yubormaslik uchun).
+  const [barcodes, setBarcodes] = useState<BarcodeDraft[]>(() => toDrafts(product?.barcodes));
+  const barcodeErrors = barcodeDraftErrors(barcodes, unitKind);
+  const sendBarcodes = !product || product.barcodes !== undefined;
+  const packSizes = packConfigs.find((c) => c.id === packConfigId)?.items.map((i) => i.size) ?? [];
 
   const onSubmit = form.handleSubmit(async (v) => {
+    if (barcodeErrors.some(Boolean)) return;
     setError(null);
     setSaved(false);
     const body = {
@@ -86,12 +106,14 @@ export function ProductEditor({ product }: { product?: Product }) {
       attributes: attributes
         .filter((a) => v.attributes[a.id]?.trim())
         .map((a) => ({ attributeDefinitionId: a.id, value: v.attributes[a.id]!.trim() })),
+      ...(sendBarcodes ? { barcodes: toBarcodeInput(barcodes) } : {}),
     };
     try {
       const saved = product
         ? await catalogApi.updateProduct(product.id, body)
         : await catalogApi.createProduct(body);
       queryClient.setQueryData(qk.product(saved.id), saved);
+      setBarcodes(toDrafts(saved.barcodes));
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: qk.packConfigs });
       if (!product) router.replace(`/catalog/products/${saved.id}`);
@@ -187,6 +209,15 @@ export function ProductEditor({ product }: { product?: Product }) {
                 </div>
               </div>
             ) : null}
+            {sendBarcodes ? (
+              <BarcodesField
+                drafts={barcodes}
+                onChange={setBarcodes}
+                errors={barcodeErrors}
+                unitKind={unitKind}
+                packSizes={packSizes}
+              />
+            ) : null}
           </fieldset>
           <div className="flex flex-col gap-2 sm:col-span-2">
             {error ? <ErrorBox error={error} /> : null}
@@ -207,6 +238,121 @@ export function ProductEditor({ product }: { product?: Product }) {
           {canManage ? <ImageCard product={product} /> : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Shtrix-kodlar ro'yxati (Sprint 6). Qadoqli tovar: qadoq kodi yoki o'lcham (juft) kodi;
+ * donali: o'lcham bo'yicha (o'lchamsiz — bo'sh). USB skaner kodni yozib Enter bosadi — Enter
+ * formani yubormaydi.
+ */
+function BarcodesField({
+  drafts,
+  onChange,
+  errors,
+  unitKind,
+  packSizes,
+}: {
+  drafts: BarcodeDraft[];
+  onChange: (d: BarcodeDraft[]) => void;
+  errors: (string | null)[];
+  unitKind: UnitKind;
+  packSizes: string[];
+}) {
+  const { t } = useI18n();
+  const update = (i: number, patch: Partial<BarcodeDraft>) =>
+    onChange(drafts.map((d, j) => (j === i ? { ...d, ...patch } : d)));
+  const units: BarcodeUnit[] = unitKind === 'PACKED' ? ['PACK', 'UNIT'] : ['UNIT'];
+  return (
+    <div className="sm:col-span-2">
+      <p className="mb-1 text-xs font-medium text-slate-600">{t('catalog.barcodes')}</p>
+      <p className="mb-2 text-xs text-slate-500">{t('catalog.barcodesHint')}</p>
+      {drafts.length ? (
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t('catalog.barcode')}</Th>
+              <Th>{t('catalog.barcodeUnit')}</Th>
+              <Th>{t('common.size')}</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {drafts.map((d, i) => (
+              <tr key={i}>
+                <Td>
+                  <Input
+                    aria-label={t('catalog.barcode')}
+                    value={d.code}
+                    autoComplete="off"
+                    onChange={(e) => update(i, { code: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.preventDefault();
+                    }}
+                  />
+                  {errors[i] ? <p className="mt-1 text-xs text-red-600">{t(errors[i]!)}</p> : null}
+                </Td>
+                <Td>
+                  <Select
+                    aria-label={t('catalog.barcodeUnit')}
+                    value={d.unit}
+                    onChange={(e) => update(i, { unit: e.target.value as BarcodeUnit, size: '' })}
+                  >
+                    {units.map((u) => (
+                      <option key={u} value={u}>
+                        {t(`enums.barcodeUnit.${u}`)}
+                      </option>
+                    ))}
+                  </Select>
+                </Td>
+                <Td>
+                  {d.unit === 'PACK' ? (
+                    '—'
+                  ) : unitKind === 'PACKED' ? (
+                    <Select
+                      aria-label={t('common.size')}
+                      value={d.size}
+                      onChange={(e) => update(i, { size: e.target.value })}
+                    >
+                      <option value="">{t('common.select')}</option>
+                      {packSizes.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <Input
+                      aria-label={t('common.size')}
+                      value={d.size}
+                      onChange={(e) => update(i, { size: e.target.value })}
+                    />
+                  )}
+                </Td>
+                <Td>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => onChange(drafts.filter((_, j) => j !== i))}
+                  >
+                    ✕
+                  </Button>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      ) : null}
+      <div className="mt-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => onChange([...drafts, emptyBarcode(unitKind)])}
+        >
+          + {t('catalog.addBarcode')}
+        </Button>
+      </div>
     </div>
   );
 }

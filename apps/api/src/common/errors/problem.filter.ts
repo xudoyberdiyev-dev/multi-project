@@ -61,7 +61,9 @@ export function businessProblem(
 function uniqueViolationCode(err: Prisma.PrismaClientKnownRequestError): BusinessErrorCode {
   const target = err.meta?.target;
   const fields = Array.isArray(target) ? target.map(String) : [String(target ?? '')];
-  return fields.some((f) => f.includes('article')) ? 'ARTICLE_TAKEN' : 'NAME_TAKEN';
+  if (fields.some((f) => f.includes('article'))) return 'ARTICLE_TAKEN';
+  if (fields.some((f) => f.includes('code'))) return 'BARCODE_TAKEN';
+  return 'NAME_TAKEN';
 }
 
 /** Barcha xatolarni RFC 9457 application/problem+json ko'rinishiga keltiradi. */

@@ -8,6 +8,8 @@ import { DEFAULT_LIMIT, decodeCursor, encodeCursor, Page } from '../common/pagin
 import { dateOnly, formatDateOnly, tashkentDate } from '../common/time/tashkent';
 import { customerDebtSummaries } from '../documents/debt.queries';
 import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from '../push/push.service';
+import { PushNotificationSource } from '../push/push-messages';
 import { lowStockRows } from '../stock/low-stock.queries';
 import { NotificationListQuery } from './notifications.dto';
 
@@ -39,7 +41,10 @@ export interface DailyResult {
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+  ) {}
 
   async list(user: AuthUser, query: NotificationListQuery): Promise<Page<NotificationView>> {
     const limit = query.limit ?? DEFAULT_LIMIT;
@@ -108,25 +113,26 @@ export class NotificationsService {
     return { companies: companies.length, created };
   }
 
-  /** Bitta kompaniya uchun `date` kunining eslatmalari; yaratilganlar soni. */
-  generateFor(companyId: string, date: string): Promise<number> {
-    return this.prisma.$transaction(async (tx) => {
+  /**
+   * Bitta kompaniya uchun `date` kunining eslatmalari; yaratilganlar soni. Yangi eslatmalar
+   * tranzaksiya yopilgandan keyin push navbatiga qo'yiladi (docs/sprint-6.md).
+   */
+  async generateFor(companyId: string, date: string): Promise<number> {
+    const created = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`notify:${companyId}`}))`;
-      let created = 0;
+      const out: PushNotificationSource[] = [];
+      const add = (n: PushNotificationSource | null) => n && out.push(n);
       const overdue = await this.overduePayload(tx, companyId, date);
-      if (
-        overdue &&
-        (await this.create(tx, companyId, NotificationType.OVERDUE_DEBT, date, overdue))
-      )
-        created += 1;
+      if (overdue)
+        add(await this.create(tx, companyId, NotificationType.OVERDUE_DEBT, date, overdue));
       const low = await this.lowStockPayload(tx, companyId, date);
-      if (low && (await this.create(tx, companyId, NotificationType.LOW_STOCK, date, low)))
-        created += 1;
+      if (low) add(await this.create(tx, companyId, NotificationType.LOW_STOCK, date, low));
       const stale = await this.ratePayload(tx, date);
-      if (stale && (await this.create(tx, companyId, NotificationType.RATE_STALE, date, stale)))
-        created += 1;
-      return created;
+      if (stale) add(await this.create(tx, companyId, NotificationType.RATE_STALE, date, stale));
+      return out;
     });
+    this.push.enqueueForNotifications(companyId, created);
+    return created.length;
   }
 
   private async create(
@@ -135,13 +141,15 @@ export class NotificationsService {
     type: NotificationType,
     date: string,
     payload: Prisma.InputJsonObject,
-  ): Promise<boolean> {
+  ): Promise<PushNotificationSource | null> {
     const exists = await tx.notification.count({
       where: { companyId, type, payload: { path: ['date'], equals: date } },
     });
-    if (exists) return false;
-    await tx.notification.create({ data: { id: uuidv7(), companyId, type, payload } });
-    return true;
+    if (exists) return null;
+    return tx.notification.create({
+      data: { id: uuidv7(), companyId, type, payload },
+      select: { id: true, type: true, payload: true },
+    });
   }
 
   private async overduePayload(

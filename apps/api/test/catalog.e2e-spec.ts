@@ -359,6 +359,7 @@ describe('Catalog (e2e)', () => {
         retailUnitPrice: null,
         sizes: [],
         attributes: [{ attributeDefinitionId: attr.id, value: 'Teri' }],
+        barcodes: [], // Sprint 6
         stockUnits: 0,
       });
       await get(`/products/${res.body.id}`).expect(200);

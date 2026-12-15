@@ -8,11 +8,16 @@ import { DataTable, useCursorList } from '@/components/list';
 import { CategorySelect } from '@/components/pickers';
 import { Badge, Button, Card, Input, PageHeader } from '@/components/ui';
 import { catalogApi } from '@/lib/api/endpoints';
+import { lookupOrNull } from '@/lib/barcodes';
+import { validateBarcode } from '@multishop/shared/barcode';
 import type { Product } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { useBrands, useCategories } from '@/lib/queries';
 
-/** S-60 Modellar ro'yxati: qidiruv (nom, artikul, brend), kategoriya filtri. */
+/**
+ * S-60 Modellar ro'yxati: qidiruv (nom, artikul, brend, shtrix-kod), kategoriya filtri. Skaner
+ * kodni yozib Enter bosadi — kod tovarda bo'lsa uning kartochkasi ochiladi.
+ */
 export default function ProductsPage() {
   const { t } = useI18n();
   const router = useRouter();
@@ -48,6 +53,15 @@ export default function ProductsPage() {
             placeholder={t('warehouse.productSearch')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || !validateBarcode(query).ok) return;
+              e.preventDefault();
+              void lookupOrNull(query, catalogApi.productByBarcode)
+                .then((found) => {
+                  if (found) router.push(`/catalog/products/${found.product.id}`);
+                })
+                .catch(() => undefined);
+            }}
           />
           <CategorySelect value={categoryId} onChange={setCategoryId} allowAll />
         </div>

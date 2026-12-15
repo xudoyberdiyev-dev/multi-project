@@ -1,4 +1,4 @@
-import { Currency, Prisma, ProductUnitKind } from '@prisma/client';
+import { BarcodeUnit, Currency, Prisma, ProductUnitKind } from '@prisma/client';
 import { formatMoney, wholesaleUnitPrice } from '../../common/money/money';
 import { compareSizes } from '../pack-configs/pack-configs.service';
 
@@ -6,6 +6,7 @@ export const productInclude = {
   sizes: true,
   attributes: true,
   packConfig: { select: { totalUnits: true } },
+  barcodes: { select: { code: true, unit: true, size: true } },
 } satisfies Prisma.ProductInclude;
 
 export type ProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
@@ -15,6 +16,14 @@ export interface ProductSize {
   wholesaleUnitPrice: string;
   retailUnitPrice: string;
   isActive: boolean;
+}
+
+/** Shtrix-kod va u bildiradigan birlik (docs/sprint-6.md). */
+export interface ProductBarcode {
+  code: string;
+  unit: BarcodeUnit;
+  /** PACK — ""; UNIT — o'lcham (o'lchamsiz dona tovarda ""). */
+  size: string;
 }
 
 export interface AttributeValue {
@@ -41,6 +50,7 @@ export interface Product {
   retailUnitPrice: string | null;
   sizes: ProductSize[];
   attributes: AttributeValue[];
+  barcodes: ProductBarcode[];
   /** Barcha joylardagi jami juft/dona (to'liq qadoqlar × partiya juftlari + ochiq + dona). */
   stockUnits: number;
 }
@@ -76,6 +86,14 @@ export function toProduct(p: ProductRow, stockUnits = 0): Product {
     attributes: p.attributes
       .map((a) => ({ attributeDefinitionId: a.attributeDefinitionId, value: a.value }))
       .sort((a, b) => a.attributeDefinitionId.localeCompare(b.attributeDefinitionId)),
+    barcodes: p.barcodes
+      .map((b) => ({ code: b.code, unit: b.unit, size: b.size }))
+      .sort(
+        (a, b) =>
+          a.unit.localeCompare(b.unit) ||
+          compareSizes(a.size, b.size) ||
+          a.code.localeCompare(b.code),
+      ),
     stockUnits,
   };
 }

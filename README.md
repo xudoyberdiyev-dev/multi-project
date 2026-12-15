@@ -10,8 +10,11 @@ Ko'p kompaniyali (multi-tenant) backend, veb va mobil ilovalar.
 apps/
   api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–5)
   web/      Next.js 15 egasi paneli (ADR-002, docs/web-panel.md)
-  mobile/   Flutter + Riverpod (ADR-001, ADR-008) — hali boshlanmagan
-packages/   umumiy turlar (keyin openapi.yaml dan generatsiya qilinadi)
+  mobile/   React Native (Expo SDK 58) mobil ilova — MVP (ADR-020, docs/mobile.md;
+            2026-12-15 egasi Flutter o'rniga React Native'ni tanladi)
+packages/
+  shared/   @multishop/shared — web va mobil uchun umumiy TS kod (API turlari, pul, xatolar,
+            i18n transliteratsiya, savat, idempotency)
 docs/       sprint hujjatlari (docs/sprint-1.md … docs/sprint-5.md), zaxira (docs/backup.md)
 scripts/    backup.sh — kunlik pg_dump zaxirasi (docs/backup.md)
 ```
@@ -59,6 +62,18 @@ E2e testlar haqiqiy PostgreSQL'da ishlaydi: boshida test bazasi tozalanib migrat
 (faqat nomi `_test` bilan tugaydigan baza), har test faylidan oldin jadvallar `TRUNCATE` qilinadi.
 CI: `.github/workflows/ci.yml` (Node 22, Postgres 16, migrate deploy, lint, build, test).
 
+Web va mobil (bazasiz):
+
+```bash
+npm run lint:shared && npm run typecheck:shared && npm run test:shared   # packages/shared
+npm run lint:web && npm run typecheck:web && npm run test:web && npm run build:web
+npm run lint:mobile && npm run typecheck:mobile && npm run test:mobile
+npm run export:mobile       # expo export (Android JS bundle) — build tekshiruvi
+npm run dev:mobile          # Expo dev server (Expo Go / dev build), docs/mobile.md
+```
+
+CI: `.github/workflows/web.yml`, `.github/workflows/mobile.yml` (`packages/**` o'zgarsa ikkalasi ham).
+
 ## API konvensiyalari (qisqa)
 
 - Barcha yo'llar `/api/v1` ostida; `Authorization: Bearer <access token>` (`@Public()` dan tashqari).
@@ -96,7 +111,8 @@ Bajarilmadi (keyingi sprintlar):
 - Haqiqiy Eskiz.uz SMS yuboruvchi va doimiy (Redis/DB) tiklash kodi ombori — Sprint 5.
   Hozir: `LoggingSmsSender` (kodni log'ga yozmaydi) va xotiradagi `ResetCodeStore`
   (10 daqiqa, 5 urinish; bitta instans uchun).
-- Veb (Next.js) va mobil (Flutter) UI.
+- Veb (Next.js) va mobil UI (keyin qilindi: web — docs/web-panel.md; mobil — React Native,
+  2026-12-15 egasi Flutter o'rniga tanladi, docs/mobile.md).
 
 ## Sprint 2 holati — omborlar, kirim, FIFO partiyalar
 

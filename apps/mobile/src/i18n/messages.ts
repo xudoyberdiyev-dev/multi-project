@@ -109,7 +109,7 @@ export const messages = {
     detail: 'Savdo',
     empty: "Savdo yo'q",
     kind: 'Savdo turi',
-    searchProduct: 'Nom, artikul yoki shtrix-kod',
+    searchProduct: 'Nom, artikul yoki brend',
     noProducts: 'Tovar topilmadi',
     cart: 'Savat',
     cartEmpty: "Savat bo'sh",

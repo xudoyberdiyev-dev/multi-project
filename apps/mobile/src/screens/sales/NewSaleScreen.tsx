@@ -59,7 +59,7 @@ import { CustomerPicker } from './CustomerPicker';
 type Props = NativeStackScreenProps<SalesStackParams, 'NewSale'>;
 
 /**
- * S-21…S-25 Tezkor savdo: tur, joy, mijoz, valyuta → tovar qidiruvi (nom/artikul/shtrix-kod matni)
+ * S-21…S-25 Tezkor savdo: tur, joy, mijoz, valyuta → tovar qidiruvi (nom/artikul/brend; skaner-klaviatura artikulni yozadi)
  * → savat → har o'zgarishda `POST /sales/preview` (300 ms kechikish) → to'lov → `POST /sales`
  * (Idempotency-Key). Narx, chegirma, avans, qarz — faqat serverdan.
  */

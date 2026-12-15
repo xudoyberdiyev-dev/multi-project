@@ -1,0 +1,148 @@
+# Mobil ilova — React Native (Expo)
+
+Egasi 2026-12-15 da mobil ilova uchun Flutter o'rniga React Native'ni tanladi
+([ADR-020](design/03-adr.md#adr-020-mobil-ilova--react-native-expo); ADR-001 va ADR-008 o'zgartirildi).
+Kod: `apps/mobile`, ishga tushirish: [apps/mobile/README.md](../apps/mobile/README.md).
+API shartnomasi — [docs/web-panel.md §7](web-panel.md) va `apps/api/src` kontrollerlari.
+
+## 1. Arxitektura
+
+| Qatlam | Tanlov |
+| --- | --- |
+| Platforma | Expo SDK 58 (managed), React Native 0.88, React 19.3, TypeScript strict (`noUncheckedIndexedAccess`) |
+| Navigatsiya | React Navigation 7: pastki 5 tab (Bosh, Savdo, Ombor, Mijozlar, Menyu), har tabda native stack |
+| Server holati | TanStack Query 5 (keshlash, kursor sahifalash — `useInfiniteQuery`, 4xx qayta so'ralmaydi) |
+| Formalar | react-hook-form + zod (kirish, mijoz to'lovi); savat — oddiy holat + sof funksiyalar |
+| Pul | decimal.js (`@multishop/shared/money`); JSON'da pul — satr, float hisob yo'q |
+| Umumiy kod | `packages/shared` (`@multishop/shared`) — TS manba, build bosqichisiz; Metro va Next ikkalasi ham to'g'ridan-to'g'ri o'qiydi |
+| Testlar | Jest 30 + jest-expo + @testing-library/react-native 14; tarmoq — faqat soxta `fetch` |
+
+`packages/shared` ga web paneldan ko'chirilgan sof (React'siz) kod: API turlari (`api-types`),
+pul (`money`), sana/raqam formatlari (`format`), RFC 9457 xatolar (`problem`), Idempotency-Key
+saqlovchi (`idempotency`), savat hisob-kitobi (`sale/cart`), hisobot so'rovi (`reports`), eslatma
+matnlari (`notifications`), i18n (`i18n/translate`, `i18n/translit` — lotin → kirill). Web panel
+endi shu paketdan import qiladi; xatti-harakati o'zgarmadi.
+
+Provayderlar tartibi (`src/App.tsx`): `SafeAreaProvider` → `QueryClientProvider` → `ServicesProvider`
+(API mijoz, endpointlar, PIN ombori, biometrika — testda soxtasi beriladi) → `I18nProvider` →
+`SessionProvider` → `LockProvider` → `RootNavigator`.
+
+`RootNavigator`: sessiya tekshirilmoqda → yuklanish; sessiya yo'q → Kirish; PIN yo'q → PIN o'rnatish;
+aks holda tablar. Qulflanganda PIN ekrani tablar **ustida** (`absoluteFill`) chiqadi — ochiq ekranlar
+va yarim to'ldirilgan savdo yo'qolmaydi.
+
+## 2. Autentifikatsiya va tokenlar
+
+- Web panel BFF va httpOnly cookie ishlatadi; mobil ilova API'ga **to'g'ridan-to'g'ri** ulanadi:
+  `EXPO_PUBLIC_API_URL` + `/api/v1/...`, `Authorization: Bearer <access>`.
+- `POST /auth/login {phone, password, deviceName}` → `{accessToken, refreshToken, expiresIn}`.
+  Tokenlar faqat **expo-secure-store** da (iOS Keychain / Android Keystore,
+  `WHEN_UNLOCKED_THIS_DEVICE_ONLY`) — AsyncStorage ishlatilmaydi; `android.allowBackup: false`.
+- **401 → refresh:** `POST /auth/refresh {refreshToken}` (rotatsiya). Bir vaqtda kelgan bir nechta 401
+  uchun bitta refresh (single-flight): qolgan so'rovlar shu va'dani kutadi, keyin yangi token bilan
+  qayta yuboriladi. Agar so'rov yuborilgandan keyin token allaqachon yangilangan bo'lsa, refresh
+  qilinmaydi (eski refresh token qayta ishlatilsa backend hamma sessiyalarni bekor qiladi).
+- Refresh 400/401/403 bilan rad etilsa — tokenlar va PIN o'chiriladi, "Sessiya tugadi" bilan kirish
+  ekrani. Tarmoq xatosida sessiya saqlanadi.
+- **Chiqish:** `POST /auth/logout {refreshToken}` (Bearer bilan), javobdan qat'i nazar tokenlar, PIN va
+  query keshi tozalanadi.
+- Xatolar: `application/problem+json` → `ApiProblem` (`@multishop/shared/problem`), matn `errors.<code>`
+  tarjimasidan; tarmoq xatosi — `NETWORK`. Kirishda 401 → "Telefon yoki parol noto'g'ri".
+- **Idempotency-Key:** savdo, ko'chirish, mijoz to'lovi uchun kalit forma bo'yicha saqlanadi — xato
+  bo'lsa "Qayta yuborish" **o'sha kalit** bilan ketadi (ikki marta yozilmaydi); muvaffaqiyatdan keyin
+  yangi kalit.
+- Huquqlar `GET /me` dagi `permissions` dan: tablar va tugmalar yashiriladi (backend baribir tekshiradi).
+  Tannarx/foyda maydonlari `cost.view` bo'lmasa javobda yo'q — UI ularni ko'rsatmaydi.
+
+## 3. PIN va biometrik qulf (FR-TIZ-03)
+
+- Birinchi kirishdan keyin 4 raqamli PIN ikki marta kiritiladi; juda oddiy PIN (1111, 1234, 4321)
+  qabul qilinmaydi. Barmoq izi / Face ID (expo-local-authentication) ixtiyoriy yoqiladi.
+- PIN ochiq saqlanmaydi: `{v, salt (16 bayt), iterations, hash}` — **PBKDF2-HMAC-SHA256**,
+  10 000 iteratsiya, secure-store'da. Solishtirish — doimiy vaqtli. Biometrik ma'lumot ilovaga ham,
+  serverga ham chiqmaydi — faqat OS "ha/yo'q" javobi.
+- Qulflanadi: ilova sovuq ochilganda va fonda **60 soniyadan** ko'p turganda.
+- Ochish: PIN yoki biometrika (ekran ochilganda bir marta avtomatik so'raladi; qurilma paroli bilan
+  chetlab o'tish o'chirilgan — zaxira yo'li ilova PIN'i).
+- **5 marta noto'g'ri PIN** → chiqib ketiladi (tokenlar va PIN o'chiriladi), parol bilan qayta kirish.
+  Urinishlar soni secure-store'da — ilovani qayta ochish hisobni nolga tushirmaydi.
+- Menyu → Xavfsizlik: biometrikani yoqish/o'chirish, PIN almashtirish (avval joriy PIN tekshiriladi,
+  noto'g'ri urinishlar umumiy hisobga qo'shiladi).
+
+## 4. Ekranlar ↔ API
+
+| Ekran (05-ekranlar.md) | API | Huquq |
+| --- | --- | --- |
+| S-01 Kirish | `POST /auth/login`, `GET /me` | — |
+| S-03 PIN / biometrika | — (lokal) | — |
+| S-10 Bosh sahifa | `GET /dashboard`, `GET /notifications/unread-count` (60 s) | `dashboard.view`, `notification.view` |
+| S-11 Eslatmalar | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` | `notification.view` |
+| S-20 Savdolar ro'yxati | `GET /sales` (kursor) | `sale.view` |
+| S-21…S-25 Yangi savdo | `GET /locations`, `GET /products?q=`, `GET /products/{id}`, `GET /customers?q=`, `POST /sales/preview` (300 ms debounce, bekor qilinadigan), `POST /sales` + Idempotency-Key | `sale.create` (+ `discount.give`, `pack.open`) |
+| S-26 Savdo tafsiloti, chek | `GET /sales/{id}`, `GET /documents/{id}/receipt?format=80\|58\|a4&locale=` (PDF → fayl → ulashish) | `sale.view` |
+| S-30 Qoldiq | `GET /stock?locationId&q&lowOnly` (kursor) | `stock.view` |
+| S-31 Model qoldig'i | `GET /stock/products/{productId}?locationId`, `GET /products/{id}` | `stock.view` (+ `cost.view` partiyalar) |
+| S-32 Ko'chirish | `POST /transfers` + Idempotency-Key | `transfer.create` |
+| S-40 Mijozlar | `GET /customers?q&sort=name\|debt` (kursor) | `customer.view` |
+| S-41 Mijoz kartochkasi | `GET /customers/{id}`, `GET /customers/{id}/timeline` | `customer.view` |
+| S-43 To'lov qabul qilish | `POST /customer-payments` + Idempotency-Key, chek PDF | `payment.receive` |
+| S-80 Menyu | `PATCH /me {locale}`, `POST /auth/logout` | — |
+| S-70 Hisobotlar (5 ta) | `GET /reports/{sales\|cash\|debtors\|top-customers\|stock}?currency&from&to&overdueOnly` | `report.view` |
+
+Mobilda Import va Audit yo'q (05-ekranlar.md).
+
+## 5. Tekshiruvlar
+
+```bash
+npm run lint:mobile        # ESLint (eslint-config-expo, flat) + Prettier
+npm run typecheck:mobile   # tsc --noEmit
+npm run test:mobile        # Jest: API mijoz, pul, savat, PIN, i18n, ekranlar
+npm run export:mobile      # expo export --platform android (build tekshiruvi; native build yo'q)
+```
+
+CI: `.github/workflows/mobile.yml` — `apps/mobile/**` yoki `packages/**` o'zgarganda: `npm ci`,
+shared lint/typecheck/test, mobil lint, typecheck, test, Android va iOS bundle.
+
+## 6. Standart tanlovlar (egasi o'zgartirishi mumkin)
+
+1. **Navigatsiya — React Navigation 7**, Expo Router emas: kamroq bog'liqlik, ekranlarni testda
+   alohida chizish oson. Keyin Expo Router'ga o'tish faqat `navigation/` papkasiga ta'sir qiladi.
+2. **React 19.3.1** — web panel bilan bir xil versiya (monorepoda bitta React nusxasi). Expo SDK 58
+   19.3.0 ni tavsiya qiladi; patch farqi bundle va testlarda muammo bermadi. Expo'ning versiya
+   tekshiruvi (`expo install --check`) ogohlantirishi mumkin.
+3. **PIN — 4 raqam**, oddiy PIN'lar (bir xil raqamlar, ketma-ket) taqiqlangan; **5 noto'g'ri urinish →
+   chiqib ketish**; **qulf vaqti — 60 soniya** fonda (`src/config.ts`, `LOCK_TIMEOUT_MS`).
+4. **PIN xeshi — PBKDF2-HMAC-SHA256, 10 000 iteratsiya**, sof JS (yangi native paket qo'shmaslik
+   uchun). Telefon CPU'sida ~0,1–0,3 s. Tuz `crypto.getRandomValues` dan; u yo'q muhitda
+   `Math.random` ga tushadi (Hermes'da `getRandomValues` bor).
+5. **Biometrika qurilma paroliga tushmaydi** (`disableDeviceFallback: true`) — zaxira yo'li ilova PIN'i.
+6. **Kirill tarjima** ishga tushishda lotin matnlaridan `@multishop/shared` transliteratsiyasi bilan
+   yasaladi (web'dagi kabi); hisobot ustun nomlari ham kirillga o'giriladi. Til tanlovi `PATCH /me`
+   bilan serverda saqlanadi.
+7. **Chek** — PDF (80 mm standart, 58 mm, A4) cache papkasiga yoziladi va tizim "Ulashish" oynasi
+   ochiladi (Telegram, printer ilovasi va h.k.). Termo-printerga to'g'ridan-to'g'ri chop etish yo'q.
+8. **Hisobotlar** — faqat 5 ta (savdo, kassa, qarzdorlar, eng yaxshi mijozlar, qoldiq), faqat ko'rish,
+   davr standarti — joriy oy boshidan bugungacha; telefonda 100 qatorgacha ko'rsatiladi
+   (to'liq jadval va eksport — web panelda).
+9. **Mijoz to'lovi** — standart qarz valyutasi: qarzi bor birinchi valyuta; boshqa valyutada to'lash
+   mumkin (server hujjat kursi bilan o'giradi); qarzdan ortiq summa avansga o'tishi haqida ogohlantirish.
+10. **Mahsulot qidiruvi** nom, artikul va brend bo'yicha (`GET /products?q=`). API va bazada
+    shtrix-kod maydoni yo'q (V2), kamera skaneri qo'shilmadi.
+11. **Bundle ID** — `uz.multishop.mobile` (iOS va Android), URL sxemasi `multishop`.
+12. **Tab ikonkalari** — oddiy belgilar (qo'shimcha ikon paketi o'rnatilmadi).
+13. **Jest 30** mobil uchun (jest-expo 58 talabi). Repo ildizida Jest 30 ko'tarildi, `apps/api` o'z
+    Jest 29 nusxasini oladi (lockfile'da `apps/api/node_modules/jest`); API testlari o'zgarishsiz o'tadi.
+14. **Server manzili** — `EXPO_PUBLIC_API_URL` (bundle vaqtida), ilova ichida o'zgartirilmaydi;
+    HTTPS bo'lmasa kirish va menyu ekranida ogohlantirish.
+
+## 7. Qilinmagan / xavflar
+
+- Termo-printer S-81 (ESC/POS, Bluetooth/USB/Wi-Fi) — dev build va native modul; printer modeli
+  hali tanlanmagan (ADR risk jadvali).
+- Push eslatmalar, Telegram'ga to'g'ridan-to'g'ri yuborish, oflayn rejim (ADR-010 — talab emas).
+- Qaytarish/almashtirish/brak, kirim, yetkazib beruvchilar, xarajatlar, katalog va mijoz tahriri,
+  hujjat bekor qilish, parol tiklash (S-02) — web panelda.
+- Qurilmada sinov o'tkazilmadi (bu muhitda native build yo'q): `expo/fetch` orqali PDF
+  `arrayBuffer`, secure-store va biometrika faqat unit testlarda soxta obyektlar bilan tekshirildi.
+  Birinchi haqiqiy qurilma sinovida tekshirish kerak.
+- EAS build profillari, ikonka/splash, do'konlarga chiqarish.

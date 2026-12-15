@@ -37,6 +37,8 @@ jobs:
       DATABASE_URL: postgresql://multishop:multishop@localhost:5432/multishop_test?schema=public
       JWT_ACCESS_SECRET: ci-only-test-secret-not-for-production-0123456789
       BCRYPT_ROUNDS: '4'
+      # Sprint 6: testlarda Expo push API'ga so'rov yo'q (fetch mock); prod'da PUSH_ENABLED=true.
+      PUSH_ENABLED: 'false'
 
     steps:
       - uses: actions/checkout@v4

@@ -11,7 +11,7 @@ Egasi uchun veb panel (ADR-002: Next.js). Ishga tushirish, muhit o'zgaruvchilari
 | Uslub | Tailwind CSS v4 |
 | Server holati | TanStack Query 5 (ro'yxatlar `useInfiniteQuery` + kursor) |
 | Formalar | react-hook-form + zod (murakkab hujjat formalari — oddiy `useState`) |
-| Pul | decimal.js (`lib/money.ts`) — JS `number` bilan hisob yo'q |
+| Pul | decimal.js (`@multishop/shared/money`, `packages/shared`) — JS `number` bilan hisob yo'q |
 | Testlar | Vitest + Testing Library (jsdom) |
 
 Qo'shimcha UI kutubxonasi yo'q: komponentlar `src/components/ui.tsx` da.
@@ -55,9 +55,9 @@ Parolni tiklash (S-02): telefon → SMS kod → yangi parol, `auth/password-rese
 
 ## 3. API qatlami
 
-- **Bitta joy:** barcha turlar `src/lib/api/types.ts`, barcha endpointlar `src/lib/api/endpoints.ts`.
+- **Bitta joy:** barcha turlar `@multishop/shared/api-types` (`packages/shared/src/api-types.ts`), barcha endpointlar `src/lib/api/endpoints.ts`.
   Backend tayyor bo'lgach faqat shu ikki fayl moslashtiriladi.
-- **Xatolar:** RFC 9457 `application/problem+json` → `ApiProblem` (`lib/api/problem.ts`).
+- **Xatolar:** RFC 9457 `application/problem+json` → `ApiProblem` (`@multishop/shared/problem`).
   Xabar `errors.<CODE>` kalitidan olinadi (06-spetsifikatsiyadagi biznes kodlarining hammasi tarjima
   qilingan); `STOCK_INSUFFICIENT` qatorlari ("Model · o'lcham: kerak N, bor M"), `VALIDATION`
   maydonlari, `TRANSFER_FORM_INVALID` qator raqamlari tafsilot sifatida chiqadi. Tarmoq xatosida
@@ -67,7 +67,7 @@ Parolni tiklash (S-02): telefon → SMS kod → yangi parol, `auth/password-rese
   (`components/duplicate.tsx`).
 - **Idempotency-Key:** hujjat yaratuvchi har bir so'rovga (kirim, ko'chirish, savdo, to'lov, import va
   h.k.). Ma'lumot o'zgarmasa "Qayta yuborish" o'sha kalitni ishlatadi, muvaffaqiyatdan keyin yangisi
-  (`lib/idempotency.ts`, `lib/use-submit.ts`).
+  (`@multishop/shared/idempotency`, `lib/use-submit.ts`).
 - **Sahifalash:** ro'yxatlar `?cursor=&limit=` bilan, "Yana yuklash" tugmasi (`components/list.tsx`).
 - **Pul:** API'dan satr keladi, hisob decimal.js'da (ROUND_HALF_UP), ko'rsatish: `144 000 so'm`,
   `$1 250.50` (ming ajratgich — bo'sh joy).
@@ -154,7 +154,7 @@ belgilari yo'q. Panel uchun muhim joylar:
 | `GET /suppliers/{id}` | `+totals[{currency, purchasesTotal, returnsTotal, paymentsTotal}]` |
 | `POST /customer-payments` | `{customerId, currency (qarz valyutasi), payments[{method, currency, amount}]}` — to'lov boshqa valyutada, hujjat kursi bilan |
 | `POST /debt-adjustments` | `+dueDate?` (musbat tuzatish); sabab bo'lmasa 409 `NOTE_REQUIRED` |
-| `GET /reports/{name}` | `currency` (standart UZS), `from, to, locationId, productId, groupBy (day\|week\|month), saleKind, overdueOnly, sort (volume\|profit), limit (1…100)`; javob `{name, currency, from, to, groupBy, columns, rows, totals}`. Har hisobot o'z filtrlarini oladi (`lib/reports.ts`) |
+| `GET /reports/{name}` | `currency` (standart UZS), `from, to, locationId, productId, groupBy (day\|week\|month), saleKind, overdueOnly, sort (volume\|profit), limit (1…100)`; javob `{name, currency, from, to, groupBy, columns, rows, totals}`. Har hisobot o'z filtrlarini oladi (`@multishop/shared/reports`) |
 | `GET /notifications/unread-count`, `POST /notifications/read-all`, `POST /notifications/{id}/read` (204) | menyuda badge (60 s da yangilanadi); payload: OVERDUE_DEBT `{count, totals[], customers[]}`, LOW_STOCK `{count, items[]}`, RATE_STALE `{rateDate, rate}` |
 | `GET /documents/{id}/receipt?format=58\|80\|a4&locale=` | SALE, SALE_RETURN, EXCHANGE, CUSTOMER_PAYMENT uchun PDF (boshqasi 400); format tanlovi brauzerda eslab qolinadi |
 | `GET/PUT /settings/sms-template` | `{text, variables (qavssiz nomlar), isDefault, updatedAt, provider}`; `provider: log` — SMS ulanmagan |
@@ -165,7 +165,7 @@ belgilari yo'q. Panel uchun muhim joylar:
 Xato kodlari (`apps/api/src/common/errors/error-codes.ts`) hammasi `messages/uz-*.json` da
 (`errors.*`); `errors[]` bor kodlar (STOCK_INSUFFICIENT, RETURN_EXCEEDS_SALE, PACK_OPEN_*,
 OVERPAYMENT, HAS_DEPENDENT_DOCUMENTS, HALF_PACK_INVALID, PRICE_MISMATCH, VALIDATION) uchun
-tafsilot satrlari chiqadi (`lib/api/problem.ts`).
+tafsilot satrlari chiqadi (`@multishop/shared/problem`).
 
 ## 8. Qarorlar
 
@@ -219,3 +219,7 @@ SMOKE_PHONE=<seed telefon> SMOKE_PASSWORD=<seed parol> npm run smoke -w apps/web
 ```
 
 Har ishga tushishda yangi nomli yozuvlar yaratadi; tugagach vaqtinchalik bazani o'chiring.
+
+> 2026-12-15: framework'siz kod (API turlari, pul, format, xatolar, idempotency, savat, hisobot
+> so'rovi, transliteratsiya) `packages/shared` (`@multishop/shared`) ga ko'chirildi — mobil ilova
+> (docs/mobile.md) ham shu paketdan foydalanadi. Web xatti-harakati o'zgarmadi.

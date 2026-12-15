@@ -1,0 +1,71 @@
+name: Mobile
+
+on:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/mobile.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/mobile.yml'
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      # Bundle vaqtida faqat namuna manzil; haqiqiy manzil EAS/build muhitida beriladi.
+      EXPO_PUBLIC_API_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Shared package (lint, typecheck, test)
+        run: |
+          npm run lint -w packages/shared
+          npm run typecheck -w packages/shared
+          npm run test -w packages/shared
+
+      - name: Lint
+        run: npm run lint -w apps/mobile
+
+      - name: Typecheck
+        run: npm run typecheck -w apps/mobile
+
+      - name: Test
+        run: npm run test -w apps/mobile -- --ci
+
+      # Native build yo'q (EAS keyin): JS bundle yig'ilishi — build tekshiruvi.
+      - name: Bundle (expo export, Android)
+        run: npm run export -w apps/mobile
+
+      - name: Bundle (expo export, iOS)
+        run: npm run export:ios -w apps/mobile

@@ -13,7 +13,7 @@ import {
 import { PaymentsEditor, type PaymentRow } from '@/components/pickers';
 import { Button, Card, Field, PageHeader, Spinner, Textarea } from '@/components/ui';
 import { salesApi } from '@/lib/api/endpoints';
-import type { DocumentView, SaleReturnInput } from '@/lib/api/types';
+import type { DocumentView, SaleReturnInput } from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
 import { useDocumentSubmit } from '@/lib/use-submit';

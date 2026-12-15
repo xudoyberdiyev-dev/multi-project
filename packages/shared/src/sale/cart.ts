@@ -1,4 +1,4 @@
-import { cmpMoney, dec, isPositive, Money, toMoneyString, type MoneyValue } from '@/lib/money';
+import { cmpMoney, dec, isPositive, Money, toMoneyString, type MoneyValue } from '../money';
 import type {
   Currency,
   LineMode,
@@ -10,7 +10,7 @@ import type {
   SaleLineInput,
   SizeQuantity,
   UnitKind,
-} from '@/lib/api/types';
+} from '../api-types';
 
 /**
  * Savat modeli (S-21..S-25) va `POST /sales/preview` / `POST /sales` so'rovini qurish.

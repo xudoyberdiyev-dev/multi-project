@@ -24,6 +24,14 @@
     "build:web": "npm run build -w apps/web",
     "lint:web": "npm run lint -w apps/web",
     "typecheck:web": "npm run typecheck -w apps/web",
-    "test:web": "npm run test -w apps/web"
+    "test:web": "npm run test -w apps/web",
+    "dev:mobile": "npm run start -w apps/mobile",
+    "lint:mobile": "npm run lint -w apps/mobile",
+    "typecheck:mobile": "npm run typecheck -w apps/mobile",
+    "test:mobile": "npm run test -w apps/mobile",
+    "export:mobile": "npm run export -w apps/mobile",
+    "lint:shared": "npm run lint -w packages/shared",
+    "typecheck:shared": "npm run typecheck -w packages/shared",
+    "test:shared": "npm run test -w packages/shared"
   }
 }

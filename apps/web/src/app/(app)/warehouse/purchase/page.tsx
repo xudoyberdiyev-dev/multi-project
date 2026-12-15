@@ -40,8 +40,8 @@ import type {
   PurchaseInput,
   SizeQuantity,
   Supplier,
-} from '@/lib/api/types';
-import { todayTashkent } from '@/lib/format';
+} from '@multishop/shared/api-types';
+import { todayTashkent } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
 import {
   cmpMoney,
@@ -50,7 +50,7 @@ import {
   parseMoneyInput,
   subMoney,
   sumMoney,
-} from '@/lib/money';
+} from '@multishop/shared/money';
 import { productLabel, usePackConfigs } from '@/lib/queries';
 import { useDocumentSubmit } from '@/lib/use-submit';
 import { useQueryClient } from '@tanstack/react-query';

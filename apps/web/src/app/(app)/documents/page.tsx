@@ -7,8 +7,12 @@ import { StatusBadge } from '@/components/document-view';
 import { DataTable, useCursorList } from '@/components/list';
 import { Card, Input, PageHeader, Select } from '@/components/ui';
 import { documentsApi } from '@/lib/api/endpoints';
-import { DOCUMENT_TYPES, type DocumentSummary, type DocumentType } from '@/lib/api/types';
-import { formatDate } from '@/lib/format';
+import {
+  DOCUMENT_TYPES,
+  type DocumentSummary,
+  type DocumentType,
+} from '@multishop/shared/api-types';
+import { formatDate } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
 
 /** S-37 Hujjatlar ro'yxati: tur va sana bo'yicha filtr. */

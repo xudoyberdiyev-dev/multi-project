@@ -8,7 +8,7 @@ import { DataTable, useCursorList } from '@/components/list';
 import { CategorySelect } from '@/components/pickers';
 import { Badge, Button, Card, Input, PageHeader } from '@/components/ui';
 import { catalogApi } from '@/lib/api/endpoints';
-import type { Product } from '@/lib/api/types';
+import type { Product } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { useBrands, useCategories } from '@/lib/queries';
 

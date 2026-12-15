@@ -20,11 +20,11 @@ import {
   Th,
 } from '@/components/ui';
 import { salesApi } from '@/lib/api/endpoints';
-import type { DocumentView, ExchangeInput, Product } from '@/lib/api/types';
+import type { DocumentView, ExchangeInput, Product } from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
 import { productLabel } from '@/lib/queries';
-import { addItem, buildLines, itemQuantity, type CartItem } from '@/lib/sale/cart';
+import { addItem, buildLines, itemQuantity, type CartItem } from '@multishop/shared/sale/cart';
 import { useDocumentSubmit } from '@/lib/use-submit';
 import { AddItemPanel } from '../../new/add-item';
 import {

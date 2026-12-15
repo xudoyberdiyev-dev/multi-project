@@ -10,11 +10,11 @@ import {
   type DocumentView as Doc,
   type ReceiptFormat,
   type SaleView,
-} from '@/lib/api/types';
+} from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
-import { formatDate, formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
-import { formatNumber } from '@/lib/money';
+import { formatNumber } from '@multishop/shared/money';
 import {
   productLabel,
   useCustomer,

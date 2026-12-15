@@ -5,10 +5,10 @@ import { useState } from 'react';
 import { sizesFor, lineKey } from '@/components/lines';
 import { Button, Input, Select, cx } from '@/components/ui';
 import { stockApi } from '@/lib/api/endpoints';
-import type { LineMode, Product } from '@/lib/api/types';
+import type { LineMode, Product } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { productLabel, usePackConfigs } from '@/lib/queries';
-import type { CartItem } from '@/lib/sale/cart';
+import type { CartItem } from '@multishop/shared/sale/cart';
 
 /**
  * S-22/S-23: tanlangan modelni savatga qo'shish — to'liq qadoq, yarim qadoq (o'lchamlar tanlovi),

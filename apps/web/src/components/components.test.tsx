@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { ApiProblem } from '@/lib/api/problem';
+import { ApiProblem } from '@multishop/shared/problem';
 import { I18nProvider } from '@/lib/i18n';
 import { ErrorBox } from './common';
 import { DuplicateDialog, useDuplicateGuard } from './duplicate';

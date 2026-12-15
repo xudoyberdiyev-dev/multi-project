@@ -6,7 +6,7 @@ import { ErrorBox, SuccessBox } from '@/components/common';
 import { Button, Card, Field, Input, PageHeader, Spinner, Textarea } from '@/components/ui';
 import { settingsApi } from '@/lib/api/endpoints';
 import { signedFileUrl } from '@/lib/api/files';
-import type { Company } from '@/lib/api/types';
+import type { Company } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { PHONE_RE } from '../../customers/customer-form';
 

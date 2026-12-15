@@ -7,9 +7,9 @@ import { ErrorBox, IfCan, MoneyText } from '@/components/common';
 import { RateBadge } from '@/components/shell';
 import { Button, Card, PageHeader, Spinner } from '@/components/ui';
 import { dashboardApi } from '@/lib/api/endpoints';
-import { CURRENCIES, PAYMENT_METHODS } from '@/lib/api/types';
+import { CURRENCIES, PAYMENT_METHODS } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
-import { isZero } from '@/lib/money';
+import { isZero } from '@multishop/shared/money';
 
 function Stat({ title, children, href }: { title: string; children: ReactNode; href?: string }) {
   const body = (

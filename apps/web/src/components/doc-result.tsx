@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { Currency, DocumentView, PaymentLine } from '@/lib/api/types';
+import type { Currency, DocumentView, PaymentLine } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
-import { isPositive, isValidMoneyInput, parseMoneyInput, sumMoney } from '@/lib/money';
+import { isPositive, isValidMoneyInput, parseMoneyInput, sumMoney } from '@multishop/shared/money';
 import { SuccessBox } from './common';
 import type { PaymentRow } from './pickers';
 import { Button } from './ui';

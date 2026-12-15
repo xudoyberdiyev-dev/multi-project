@@ -18,8 +18,8 @@ import {
   Th,
 } from '@/components/ui';
 import { stockApi } from '@/lib/api/endpoints';
-import type { SizeQuantity } from '@/lib/api/types';
-import { formatDate } from '@/lib/format';
+import type { SizeQuantity } from '@multishop/shared/api-types';
+import { formatDate } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
 import { productLabel, useProduct } from '@/lib/queries';
 

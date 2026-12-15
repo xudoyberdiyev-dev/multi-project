@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ErrorBox, SuccessBox } from '@/components/common';
 import { Button, Card, Field, Input, PageHeader, Select } from '@/components/ui';
 import { meApi } from '@/lib/api/endpoints';
-import type { Locale } from '@/lib/api/types';
+import type { Locale } from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
 import { qk } from '@/lib/queries';

@@ -16,7 +16,7 @@ import {
   Th,
 } from '@/components/ui';
 import { locationsApi } from '@/lib/api/endpoints';
-import type { Location, LocationType } from '@/lib/api/types';
+import type { Location, LocationType } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { qk, useLocations } from '@/lib/queries';
 

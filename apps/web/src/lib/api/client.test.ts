@@ -1,5 +1,5 @@
 import { createApiClient, buildUrl } from './client';
-import { ApiProblem } from './problem';
+import { ApiProblem } from '@multishop/shared/problem';
 
 function json(status: number, body: unknown) {
   return new Response(body === undefined ? null : JSON.stringify(body), {

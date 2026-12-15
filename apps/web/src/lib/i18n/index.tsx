@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import cyrl from '@/messages/uz-Cyrl.json';
 import latn from '@/messages/uz-Latn.json';
-import type { Locale } from '@/lib/api/types';
+import type { Locale } from '@multishop/shared/api-types';
 import { LOCALE_COOKIE, flatten, translate, type Dict, type Params } from './translate';
 
 const DICTS: Record<Locale, Dict> = {

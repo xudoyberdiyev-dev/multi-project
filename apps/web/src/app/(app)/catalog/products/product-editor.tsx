@@ -11,10 +11,10 @@ import { CurrencySelect } from '@/components/pickers';
 import { Button, Card, Checkbox, Field, Input, Select, Table, Td, Th } from '@/components/ui';
 import { catalogApi } from '@/lib/api/endpoints';
 import { fileUrl } from '@/lib/api/files';
-import type { Currency, Product, ProductSize, UnitKind } from '@/lib/api/types';
+import type { Currency, Product, ProductSize, UnitKind } from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
-import { isValidMoneyInput, parseMoneyInput } from '@/lib/money';
+import { isValidMoneyInput, parseMoneyInput } from '@multishop/shared/money';
 import { qk, useAttributes, useBrands, useCategories, usePackConfigs } from '@/lib/queries';
 
 /** S-61 Model kartochkasi: asosiy ma'lumot (catalog.manage), narxlar (price.manage), rasm. */

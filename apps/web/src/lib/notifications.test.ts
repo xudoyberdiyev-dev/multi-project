@@ -1,4 +1,4 @@
-import type { Notification } from '@/lib/api/types';
+import type { Notification } from '@multishop/shared/api-types';
 import { describeNotification, notificationTarget } from './notifications';
 
 const t = (key: string, params: Record<string, string | number> = {}) =>

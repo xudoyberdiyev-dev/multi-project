@@ -2,7 +2,9 @@
 
 Umumiy kod uchun joy (ADR-007).
 
-Bu yerda keyinroq **umumiy API turlari** bo'ladi — ular `openapi.yaml` dan avtomatik generatsiya qilinadi
-va `apps/web` hamda boshqa TypeScript mijozlar tomonidan ishlatiladi.
+| Paket | Vazifa |
+| --- | --- |
+| [`shared`](shared/README.md) (`@multishop/shared`) | Web va mobil uchun umumiy freymvorksiz kod: API turlari, pul (decimal.js), problem+json xatolari, idempotency kaliti, savat hisobi, lotin ↔ kirill transliteratsiyasi |
 
-Sprint 1 da bu papka bo'sh (faqat shu README).
+API turlari hozircha qo'lda yoziladi (backend DTO'lari bilan solishtirilgan). Keyinroq `openapi.yaml`
+dan avtomatik generatsiya qilinishi mumkin.

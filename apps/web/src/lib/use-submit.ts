@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { createIdempotencyKeeper } from './idempotency';
+import { createIdempotencyKeeper } from '@multishop/shared/idempotency';
 
 /**
  * Hujjat yaratuvchi so'rov: Idempotency-Key har yuborish urinishiga bitta; tarmoq xatosidan keyin

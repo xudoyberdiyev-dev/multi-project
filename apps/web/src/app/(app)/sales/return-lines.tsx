@@ -1,7 +1,7 @@
 'use client';
 
 import { Checkbox, Input, Table, Td, Th } from '@/components/ui';
-import type { Currency, LineMode, Money, ReturnLineInput } from '@/lib/api/types';
+import type { Currency, LineMode, Money, ReturnLineInput } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { productLabel, useProductsMap } from '@/lib/queries';
 import { MoneyText } from '@/components/common';

@@ -30,12 +30,12 @@ import {
   type ReportColumn,
   type ReportName,
   type SaleKind,
-} from '@/lib/api/types';
+} from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
-import { formatDate, todayTashkent } from '@/lib/format';
+import { formatDate, todayTashkent } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
 import { productLabel } from '@/lib/queries';
-import { DEFAULT_GROUP, FILTERS, buildReportQuery, type Filter } from '@/lib/reports';
+import { DEFAULT_GROUP, FILTERS, buildReportQuery, type Filter } from '@multishop/shared/reports';
 
 const monthStart = () => `${todayTashkent().slice(0, 8)}01`;
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { isApiProblem } from '@/lib/api/problem';
+import { isApiProblem } from '@multishop/shared/problem';
 import { useI18n } from '@/lib/i18n';
 import { ConfirmDialog } from './confirm';
 

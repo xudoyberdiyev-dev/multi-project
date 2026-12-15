@@ -2,8 +2,8 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { isApiProblem } from '@/lib/api/problem';
-import type { Locale } from '@/lib/api/types';
+import { isApiProblem } from '@multishop/shared/problem';
+import type { Locale } from '@multishop/shared/api-types';
 import { I18nProvider } from '@/lib/i18n';
 
 export function Providers({ children, locale }: { children: ReactNode; locale: Locale }) {

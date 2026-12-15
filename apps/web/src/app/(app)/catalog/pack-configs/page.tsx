@@ -18,7 +18,7 @@ import {
   Th,
 } from '@/components/ui';
 import { catalogApi } from '@/lib/api/endpoints';
-import type { PackConfig, SizeQuantity } from '@/lib/api/types';
+import type { PackConfig, SizeQuantity } from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
 import { qk, usePackConfigs } from '@/lib/queries';
@@ -118,7 +118,10 @@ function PackConfigModal({ config, onClose }: { config: PackConfig | null; onClo
       const body = {
         name: name.trim(),
         items: items.map(
-          (i): SizeQuantity => ({ size: i.size.trim(), quantity: Number.parseInt(i.quantity, 10) }),
+          (i): SizeQuantity => ({
+            size: i.size.trim(),
+            quantity: Number.parseInt(i.quantity, 10),
+          }),
         ),
       };
       return config

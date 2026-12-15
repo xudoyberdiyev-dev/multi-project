@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { authApi, meApi } from '@/lib/api/endpoints';
 import { SESSION_EXPIRED_EVENT } from '@/lib/api/browser';
-import type { Me } from '@/lib/api/types';
+import type { Me } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { qk } from '@/lib/queries';
 

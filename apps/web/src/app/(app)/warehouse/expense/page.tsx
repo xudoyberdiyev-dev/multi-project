@@ -14,9 +14,14 @@ import {
 import { CurrencySelect, PaymentsEditor, type PaymentRow } from '@/components/pickers';
 import { Alert, Button, Card, Field, Input, PageHeader, Select, Textarea } from '@/components/ui';
 import { warehouseApi } from '@/lib/api/endpoints';
-import type { Currency, DocumentView, ExpenseInput, ExpenseKind } from '@/lib/api/types';
+import type {
+  Currency,
+  DocumentView,
+  ExpenseInput,
+  ExpenseKind,
+} from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
-import { cmpMoney, isPositive, isValidMoneyInput, parseMoneyInput } from '@/lib/money';
+import { cmpMoney, isPositive, isValidMoneyInput, parseMoneyInput } from '@multishop/shared/money';
 import { useDocumentSubmit } from '@/lib/use-submit';
 
 const KINDS: ExpenseKind[] = ['TRANSPORT', 'OTHER_GOODS'];

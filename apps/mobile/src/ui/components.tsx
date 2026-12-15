@@ -40,7 +40,14 @@ export function Screen({
       contentContainerStyle={[styles.pad, style]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
-        onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined
+        onRefresh ? (
+          <RefreshControl
+            refreshing={!!refreshing}
+            onRefresh={onRefresh}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
+          />
+        ) : undefined
       }
     >
       {children}
@@ -318,6 +325,7 @@ export function SwitchRow({
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
+        trackColor={{ true: colors.primary, false: colors.border }}
       />
     </View>
   );

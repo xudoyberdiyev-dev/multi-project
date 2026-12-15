@@ -200,7 +200,8 @@
     "returnLine": "{line}-qator, o'lcham {size}: qaytarish {requested}, mumkin {available}",
     "packOpenLine": "{product}: {packs} ta qadoq ochiladi",
     "overpaymentLine": "Qarz {debt} {currency}, to'lov {amount} {currency}",
-    "dependentLine": "Bog'liq hujjat № {number}"
+    "dependentLine": "Bog'liq hujjat № {number}",
+    "BARCODE_TAKEN": "Bu shtrix-kod boshqa tovarga biriktirilgan"
   },
   "duplicate": {
     "title": "Telefon takrorlanmoqda",
@@ -304,6 +305,10 @@
       "QUEUED": "Navbatda",
       "SENT": "Yuborildi",
       "FAILED": "Xato"
+    },
+    "barcodeUnit": {
+      "PACK": "Qadoq",
+      "UNIT": "Juft / dona"
     }
   },
   "rate": {
@@ -381,7 +386,18 @@
     "inUse": "Ishlatilmoqda",
     "inUseHint": "Modelga biriktirilgan — tahrirlab bo'lmaydi, yangisini yarating",
     "noBrand": "Brendsiz",
-    "productCreated": "Model yaratildi"
+    "productCreated": "Model yaratildi",
+    "barcodes": "Shtrix-kodlar",
+    "barcodesHint": "EAN/UPC (8, 12, 13 yoki 14 raqam, nazorat raqami bilan) yoki ichki kod (4–32 belgi: A–Z, 0–9, -). Skaner bilan to'g'ridan-to'g'ri maydonga o'qiting.",
+    "barcode": "Shtrix-kod",
+    "barcodeUnit": "Birlik",
+    "addBarcode": "Shtrix-kod qo'shish",
+    "barcodeInvalid": "Kod noto'g'ri: 8/12/13/14 raqam yoki 4–32 belgi (A–Z, 0–9, -)",
+    "barcodeCheckDigit": "Nazorat raqami noto'g'ri — kodni qayta o'qiting",
+    "barcodeDuplicate": "Bu kod ro'yxatda takrorlangan",
+    "barcodeSizeRequired": "Juft kodi uchun o'lchamni tanlang",
+    "barcodePackOnly": "Qadoq kodi faqat qadoqli tovar uchun",
+    "openByBarcode": "Shtrix-kod bo'yicha topildi"
   },
   "locations": {
     "title": "Joylar",
@@ -541,7 +557,11 @@
     "kindDefaultLocation": "Ulgurji — ombor, chakana — do'kon odatiy",
     "defective": "Brak",
     "defectiveHint": "Brak belgilangan juftlar qoldiqqa qaytmaydi — brak hujjati yoziladi",
-    "halfPackOpeningLine": "{product}, yarim qadoq: {count} ta qadoq ochiladi"
+    "halfPackOpeningLine": "{product}, yarim qadoq: {count} ta qadoq ochiladi",
+    "scanHint": "Skaner bilan shtrix-kodni o'qiting — tovar savatga darhol qo'shiladi",
+    "scanAdded": "Savatga qo'shildi: {name}",
+    "scanNotFound": "{code} shtrix-kodi bo'yicha tovar topilmadi",
+    "scanChoose": "Tovar topildi — sotish usulini tanlang"
   },
   "customers": {
     "title": "Mijozlar",

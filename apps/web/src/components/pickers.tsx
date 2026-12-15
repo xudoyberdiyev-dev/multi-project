@@ -107,6 +107,7 @@ function SearchBox<T>({
   render,
   rowKey,
   onPick,
+  onEnter,
 }: {
   placeholder: string;
   query: string;
@@ -116,6 +117,8 @@ function SearchBox<T>({
   render: (row: T) => ReactNode;
   rowKey: (row: T) => string;
   onPick: (row: T) => void;
+  /** Enter bosilganda (USB skaner kod oxirida Enter yuboradi); true — so'rov tozalanadi. */
+  onEnter?: (query: string) => Promise<boolean> | boolean;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -124,6 +127,21 @@ function SearchBox<T>({
       <Input
         value={query}
         placeholder={placeholder}
+        onKeyDown={
+          onEnter
+            ? (e) => {
+                if (e.key !== 'Enter' || !query.trim()) return;
+                e.preventDefault();
+                const q = query;
+                void Promise.resolve(onEnter(q.trim())).then((handled) => {
+                  if (handled) {
+                    setQuery('');
+                    setOpen(false);
+                  }
+                });
+              }
+            : undefined
+        }
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);
@@ -162,17 +180,22 @@ function SearchBox<T>({
   );
 }
 
-/** Tovar qidiruvi (nom, artikul, brend — GET /products?q). `locationId` berilsa — shu joydagi qoldiq. */
+/**
+ * Tovar qidiruvi (nom, artikul, brend; shtrix-kod — aniq moslik — GET /products?q). `locationId`
+ * berilsa — shu joydagi qoldiq. `onScan` — Enter bosilganda (skaner), true qaytarsa so'rov tozalanadi.
+ */
 export function ProductSearch({
   onSelect,
   locationId,
   categoryId,
   keepQuery,
+  onScan,
 }: {
   onSelect: (p: Product) => void;
   locationId?: string;
   categoryId?: string;
   keepQuery?: boolean;
+  onScan?: (code: string) => Promise<boolean>;
 }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
@@ -196,6 +219,7 @@ export function ProductSearch({
       results={products.data?.items ?? []}
       isFetching={products.isFetching}
       rowKey={(p) => p.id}
+      onEnter={onScan}
       onPick={(p) => {
         onSelect(p);
         if (!keepQuery) setQuery('');

@@ -4,6 +4,7 @@ import { AuthUser } from '../common/auth/auth-user';
 import { notFound } from '../common/errors/api-errors';
 import { formatMoney, formatUnit } from '../common/money/money';
 import { DEFAULT_LIMIT, decodeCursor, encodeCursor, Page } from '../common/pagination/cursor';
+import { barcodeCandidates } from '../catalog/barcodes/barcode-rules';
 import { compareSizes } from '../catalog/pack-configs/pack-configs.service';
 import { ExchangeRateService } from '../exchange-rates/exchange-rate.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -100,7 +101,13 @@ export class StockQueryService {
     if (query.categoryId) filters.push(Prisma.sql`p."categoryId" = ${query.categoryId}::uuid`);
     if (query.q) {
       const like = `%${escapeLike(query.q)}%`;
-      filters.push(Prisma.sql`(p.name ILIKE ${like} OR p.article ILIKE ${like})`);
+      // Shtrix-kod — aniq moslik (docs/sprint-6.md), nom/artikul — qism bo'yicha.
+      const codes = barcodeCandidates(query.q);
+      const byBarcode = codes.length
+        ? Prisma.sql` OR EXISTS (SELECT 1 FROM "ProductBarcode" pb
+             WHERE pb."productId" = p.id AND pb.code = ANY(${codes}::text[]))`
+        : Prisma.empty;
+      filters.push(Prisma.sql`(p.name ILIKE ${like} OR p.article ILIKE ${like}${byBarcode})`);
     }
     if (query.lowOnly) {
       filters.push(

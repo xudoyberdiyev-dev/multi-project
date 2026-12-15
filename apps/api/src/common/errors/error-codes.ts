@@ -40,6 +40,8 @@ export const BUSINESS_ERRORS = {
   IMPORT_HAS_ERRORS: "Xatolar tuzatilmaguncha import qo'llanmaydi",
   IMPORT_NOT_APPLIED: "Qo'llanmagan importni bekor qilib bo'lmaydi",
   IMPORT_ALREADY_APPLIED: "Import allaqachon qo'llangan yoki bekor qilingan",
+  // Sprint 6
+  BARCODE_TAKEN: 'Bu shtrix-kod boshqa tovarga biriktirilgan',
 } as const;
 
 export type BusinessErrorCode = keyof typeof BUSINESS_ERRORS;

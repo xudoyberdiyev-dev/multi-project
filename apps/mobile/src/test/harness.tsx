@@ -11,6 +11,8 @@ import { memoryStorage } from '../lib/secure-storage';
 import type { Biometrics } from '../lock/biometrics';
 import { LockProvider } from '../lock/lock-context';
 import { createPinStore } from '../lock/pin';
+import type { PushNative } from '../push/native';
+import { createPushService, unsupportedPushNative } from '../push/push';
 import type { Services } from '../services';
 import { ServicesProvider } from '../services';
 
@@ -56,6 +58,8 @@ export interface TestServicesOptions {
   signedIn?: boolean;
   pin?: string;
   biometrics?: Partial<Biometrics>;
+  /** Soxta push qatlami (standart — qo'llab-quvvatlanmaydigan qurilma). */
+  pushNative?: PushNative;
 }
 
 /** Soxta Services: xotiradagi storage + marshrut jadvali bo'yicha javob beradigan fetch. */
@@ -95,11 +99,19 @@ export async function createTestServices(opts: TestServicesOptions = {}) {
     authenticate: async () => false,
     ...opts.biometrics,
   };
+  const endpoints = createEndpoints(api);
+  const push = createPushService({
+    storage,
+    endpoints,
+    native: opts.pushNative ?? unsupportedPushNative,
+    warn: () => undefined,
+  });
   const services: Services = {
     api,
-    endpoints: createEndpoints(api),
+    endpoints,
     pins,
     biometrics,
+    push,
     apiUrl: 'https://api.test',
     deviceName: 'Multishop test',
     onSessionExpired(listener) {

@@ -5,10 +5,13 @@ import { useSession } from '../../auth/session';
 import { useI18n } from '../../i18n';
 import type { StockStackParams } from '../../navigation/types';
 import { productLabel, useLocations, useProductsMap } from '../../queries';
+import { BarcodeScannerModal } from '../../scanner/BarcodeScanner';
+import { lookupBarcode } from '../../scanner/scan-gate';
 import { useEndpoints } from '../../services';
 import { colors, space } from '../../theme';
 import {
   Badge,
+  Banner,
   Button,
   Card,
   Chips,
@@ -24,7 +27,11 @@ import { useCursorList, useDebounced } from '../../ui/hooks';
 
 type Props = NativeStackScreenProps<StockStackParams, 'StockList'>;
 
-/** S-30 Qoldiq: joy bo'yicha, qidiruv, "faqat kam qolganlar"; tannarx faqat cost.view bilan. */
+/**
+ * S-30 Qoldiq: joy bo'yicha, qidiruv (nom/artikul/shtrix-kod), "faqat kam qolganlar"; tannarx faqat
+ * cost.view bilan. Kamera skaneri: joy tanlangan bo'lsa — model qoldig'i ochiladi, aks holda ro'yxat
+ * shu kod bo'yicha filtrlanadi (barcha joylardagi qatorlar).
+ */
 export function StockListScreen({ navigation, route }: Props) {
   const { t } = useI18n();
   const session = useSession();
@@ -34,6 +41,9 @@ export function StockListScreen({ navigation, route }: Props) {
   const [locationId, setLocationId] = useState<string>('ALL');
   const [query, setQuery] = useState('');
   const [lowOnly, setLowOnly] = useState(!!route.params?.lowOnly);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanMissing, setScanMissing] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<unknown>(null);
   const q = useDebounced(query.trim());
 
   // Bosh sahifadagi "kam qoldiq" kartochkasidan ochilganda filtr yangilanadi.
@@ -56,6 +66,25 @@ export function StockListScreen({ navigation, route }: Props) {
   const locationName = (id: string) => locations.data?.find((l) => l.id === id)?.name ?? '';
   const showCost = session.can('cost.view');
 
+  const onScanned = async (code: string) => {
+    setScanOpen(false);
+    setScanMissing(null);
+    setScanError(null);
+    try {
+      const found = await lookupBarcode(api, code);
+      if (!found) {
+        setScanMissing(code);
+      } else if (locationId !== 'ALL') {
+        navigation.navigate('ProductStock', { productId: found.product.id, locationId });
+      } else {
+        setLowOnly(false);
+        setQuery(code);
+      }
+    } catch (e) {
+      setScanError(e);
+    }
+  };
+
   return (
     <FlatList
       style={styles.list}
@@ -76,7 +105,23 @@ export function StockListScreen({ navigation, route }: Props) {
             onChangeText={setQuery}
             placeholder={t('stock.search')}
             autoCapitalize="none"
+            testID="stock-search"
           />
+          <Button
+            title={t('sales.scan')}
+            variant="secondary"
+            onPress={() => setScanOpen(true)}
+            testID="stock-scan"
+          />
+          <BarcodeScannerModal
+            visible={scanOpen}
+            onClose={() => setScanOpen(false)}
+            onCode={(code) => void onScanned(code)}
+          />
+          {scanMissing ? (
+            <Banner tone="danger" text={t('stock.scanNotFound', { code: scanMissing })} />
+          ) : null}
+          {scanError ? <ErrorView error={scanError} /> : null}
           <Chips<string>
             value={locationId}
             onChange={setLocationId}

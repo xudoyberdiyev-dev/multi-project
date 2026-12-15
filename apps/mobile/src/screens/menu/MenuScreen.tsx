@@ -1,5 +1,6 @@
 import type { Locale } from '@multishop/shared/api-types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 import { useSession } from '../../auth/session';
@@ -7,6 +8,7 @@ import { isInsecureApiUrl } from '../../config';
 import { useI18n } from '../../i18n';
 import { useLock } from '../../lock/lock-context';
 import type { MenuStackParams } from '../../navigation/types';
+import type { PushStatus } from '../../push/push';
 import { useServices } from '../../services';
 import {
   Banner,
@@ -23,12 +25,19 @@ import {
 
 type Props = NativeStackScreenProps<MenuStackParams, 'Menu'>;
 
-/** S-80 Menyu: profil, til (lotin/kirill), xavfsizlik (PIN, barmoq izi), hisobotlar, chiqish. */
+/**
+ * S-80 Menyu: profil, til (lotin/kirill), bildirishnomalar (push), xavfsizlik (PIN, barmoq izi),
+ * hisobotlar, chiqish.
+ */
 export function MenuScreen({ navigation }: Props) {
   const { t, locale } = useI18n();
   const session = useSession();
   const lock = useLock();
-  const { apiUrl } = useServices();
+  const { apiUrl, push } = useServices();
+  const queryClient = useQueryClient();
+  const pushEnabled = useQuery({ queryKey: ['push-enabled'], queryFn: () => push.isEnabled() });
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const me = session.me;
@@ -41,6 +50,25 @@ export function MenuScreen({ navigation }: Props) {
       .setLocale(next)
       .then(() => setSaved(true))
       .catch(setError);
+  };
+
+  const togglePush = (enabled: boolean) => {
+    setPushBusy(true);
+    setPushStatus(null);
+    push
+      .setEnabled(enabled, locale)
+      .then(async (status) => {
+        setPushStatus(status);
+        queryClient.setQueryData(['push-enabled'], await push.isEnabled());
+      })
+      .catch(() => setPushStatus('error'))
+      .finally(() => setPushBusy(false));
+  };
+  const pushProblem: Partial<Record<PushStatus, string>> = {
+    denied: t('menu.pushDenied'),
+    unsupported: t('menu.pushUnavailable'),
+    noProjectId: t('menu.pushUnavailable'),
+    error: t('menu.pushError'),
   };
 
   const confirmLogout = () =>
@@ -74,6 +102,23 @@ export function MenuScreen({ navigation }: Props) {
         {saved ? <Banner tone="success" text={t('menu.languageSaved')} /> : null}
         {error ? <ErrorView error={error} /> : null}
       </Section>
+
+      {session.can('notification.view') ? (
+        <Section title={t('menu.notifications')}>
+          <Card>
+            <SwitchRow
+              label={t('menu.push')}
+              value={!!pushEnabled.data}
+              onValueChange={togglePush}
+              disabled={pushBusy || pushEnabled.isLoading}
+            />
+            <Txt variant="small">{t('menu.pushHint')}</Txt>
+            {pushStatus && pushProblem[pushStatus] ? (
+              <Banner text={pushProblem[pushStatus]!} />
+            ) : null}
+          </Card>
+        </Section>
+      ) : null}
 
       <Section title={t('menu.security')}>
         <Card>

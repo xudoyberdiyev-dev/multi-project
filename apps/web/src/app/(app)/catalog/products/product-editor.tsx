@@ -266,8 +266,8 @@ function BarcodesField({
   const units: BarcodeUnit[] = unitKind === 'PACKED' ? ['PACK', 'UNIT'] : ['UNIT'];
   return (
     <div className="sm:col-span-2">
-      <p className="mb-1 text-xs font-medium text-slate-600">{t('catalog.barcodes')}</p>
-      <p className="mb-2 text-xs text-slate-500">{t('catalog.barcodesHint')}</p>
+      <p className="mb-1 text-xs font-medium text-text-2">{t('catalog.barcodes')}</p>
+      <p className="mb-2 text-xs text-text-2">{t('catalog.barcodesHint')}</p>
       {drafts.length ? (
         <Table>
           <thead>
@@ -291,7 +291,7 @@ function BarcodesField({
                       if (e.key === 'Enter') e.preventDefault();
                     }}
                   />
-                  {errors[i] ? <p className="mt-1 text-xs text-red-600">{t(errors[i]!)}</p> : null}
+                  {errors[i] ? <p className="mt-1 text-xs text-danger">{t(errors[i]!)}</p> : null}
                 </Td>
                 <Td>
                   <Select

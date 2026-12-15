@@ -73,7 +73,9 @@ export default function NewSalePage() {
   const [selected, setSelected] = useState<Product | null>(null);
   const [categoryId, setCategoryId] = useState('');
   const [created, setCreated] = useState<SaleView | null>(null);
-  const [scanNote, setScanNote] = useState<{ tone: 'green' | 'amber'; text: string } | null>(null);
+  const [scanNote, setScanNote] = useState<{ tone: 'success' | 'warning'; text: string } | null>(
+    null,
+  );
 
   // Joy tanlanmagan bo'lsa: chakana — do'kon, ulgurji — ombor (S-21).
   const defaultLocation = (kind: SaleDraft['saleKind']) =>
@@ -157,18 +159,18 @@ export default function NewSalePage() {
       if (r.kind === 'item') {
         setDraft((d) => ({ ...d, items: addItem(d.items, r.item), allowPackOpening: false }));
         setScanNote({
-          tone: 'green',
+          tone: 'success',
           text: t('sales.scanAdded', { name: productLabel(r.lookup.product) }),
         });
         return true;
       }
       if (r.kind === 'product') {
         setSelected(r.product);
-        setScanNote({ tone: 'amber', text: t('sales.scanChoose') });
+        setScanNote({ tone: 'warning', text: t('sales.scanChoose') });
         return true;
       }
       if (r.kind === 'notFound') {
-        setScanNote({ tone: 'amber', text: t('sales.scanNotFound', { code: r.code }) });
+        setScanNote({ tone: 'warning', text: t('sales.scanNotFound', { code: r.code }) });
       }
     } catch {
       // Tarmoq/huquq xatosi — oddiy qidiruv natijalari ko'rinib turadi.
@@ -277,7 +279,7 @@ export default function NewSalePage() {
                 onSelect={setSelected}
                 onScan={onScan}
               />
-              <p className="text-xs text-slate-500">{t('sales.scanHint')}</p>
+              <p className="text-xs text-text-2">{t('sales.scanHint')}</p>
               {scanNote ? <Alert tone={scanNote.tone}>{scanNote.text}</Alert> : null}
               <Field label={t('sales.byCategory')}>
                 {(id) => (

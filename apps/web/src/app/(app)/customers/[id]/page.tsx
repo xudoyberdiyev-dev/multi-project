@@ -36,6 +36,7 @@ import { formatDate, formatDateTime } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
 import { formatMoney, isZero, toMoneyString } from '@multishop/shared/money';
 import { useCustomer } from '@/lib/queries';
+import { smsStatusTone } from '@/lib/status-tone';
 import { useDocumentSubmit } from '@/lib/use-submit';
 
 /** S-41 Mijoz kartochkasi: qarz/avans har valyutada, jami xarid, tarix lentasi; to'lov, tuzatish, SMS. */
@@ -102,7 +103,7 @@ function CustomerCard() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title={`${t('common.debt')} / ${t('common.advance')}`}>
               <Table>
-                <thead className="bg-slate-50">
+                <thead className="bg-bg">
                   <tr>
                     <Th>{t('common.currency')}</Th>
                     <Th className="text-right">{t('common.debt')}</Th>
@@ -111,18 +112,18 @@ function CustomerCard() {
                     <Th className="text-right">{t('common.advance')}</Th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {CURRENCIES.map((cur) => {
                     const b = c.balances.find((x) => x.currency === cur);
                     return (
                       <tr key={cur}>
                         <Td>{t(`enums.currencyName.${cur}`)}</Td>
-                        <Td className="text-right font-medium text-red-700">
+                        <Td className="text-right font-medium text-danger">
                           <MoneyText value={b?.debt ?? '0'} currency={cur} />
                         </Td>
                         <Td className="text-right">
                           {b?.overdueDebt && !isZero(b.overdueDebt) ? (
-                            <Badge tone="red">
+                            <Badge tone="danger">
                               <MoneyText value={b.overdueDebt} currency={cur} />
                             </Badge>
                           ) : (
@@ -130,7 +131,7 @@ function CustomerCard() {
                           )}
                         </Td>
                         <Td>{b?.oldestDueDate ? formatDate(b.oldestDueDate) : '—'}</Td>
-                        <Td className="text-right text-green-700">
+                        <Td className="text-right text-success">
                           <MoneyText value={b?.advance ?? '0'} currency={cur} />
                         </Td>
                       </tr>
@@ -143,17 +144,17 @@ function CustomerCard() {
               <dl className="grid grid-cols-2 gap-2 text-sm">
                 {(c.totals ?? []).map((x) => (
                   <div key={x.currency} className="contents">
-                    <dt className="text-slate-500">{t(`enums.currencyName.${x.currency}`)}</dt>
+                    <dt className="text-text-2">{t(`enums.currencyName.${x.currency}`)}</dt>
                     <dd>
                       <MoneyText value={x.salesTotal} currency={x.currency} />
                       {x.returnsTotal && !isZero(x.returnsTotal) ? (
-                        <span className="ml-2 text-xs text-slate-500">
+                        <span className="ml-2 text-xs text-text-2">
                           {t('customers.returnsTotal')}:{' '}
                           <MoneyText value={x.returnsTotal} currency={x.currency} />
                         </span>
                       ) : null}
                       {x.profit !== undefined ? (
-                        <span className="ml-2 text-xs text-slate-500">
+                        <span className="ml-2 text-xs text-text-2">
                           {t('customers.profit')}:{' '}
                           <MoneyText value={x.profit} currency={x.currency} />
                         </span>
@@ -161,13 +162,13 @@ function CustomerCard() {
                     </dd>
                   </div>
                 ))}
-                <dt className="text-slate-500">{t('customers.smsMode')}</dt>
+                <dt className="text-text-2">{t('customers.smsMode')}</dt>
                 <dd>{t(`enums.smsMode.${c.smsMode}`)}</dd>
-                <dt className="text-slate-500">{t('customers.defaultDueDays')}</dt>
+                <dt className="text-text-2">{t('customers.defaultDueDays')}</dt>
                 <dd>{c.defaultDueDays ?? '—'}</dd>
                 {c.note ? (
                   <>
-                    <dt className="text-slate-500">{t('common.note')}</dt>
+                    <dt className="text-text-2">{t('common.note')}</dt>
                     <dd className="whitespace-pre-line">{c.note}</dd>
                   </>
                 ) : null}
@@ -219,7 +220,7 @@ function CustomerCard() {
   );
 }
 
-const signed = (v: string) => (v.startsWith('-') ? 'text-green-700' : 'text-red-700');
+const signed = (v: string) => (v.startsWith('-') ? 'text-success' : 'text-danger');
 
 /**
  * FR-MIJ-09: mijozning barcha hujjatlari bitta lentada (GET /customers/{id}/timeline) — naqd savdo,
@@ -305,7 +306,7 @@ function Timeline({ customerId }: { customerId: string }) {
         {
           key: 'note',
           title: t('common.note'),
-          className: 'whitespace-normal text-xs text-slate-500',
+          className: 'whitespace-normal text-xs text-text-2',
           render: (e) => e.note ?? '',
         },
       ]}
@@ -336,9 +337,7 @@ function SmsHistory({ customerId }: { customerId: string }) {
           key: 'status',
           title: t('common.status'),
           render: (m) => (
-            <Badge tone={m.status === 'SENT' ? 'green' : m.status === 'FAILED' ? 'red' : 'amber'}>
-              {t(`enums.smsStatus.${m.status}`)}
-            </Badge>
+            <Badge tone={smsStatusTone(m.status)}>{t(`enums.smsStatus.${m.status}`)}</Badge>
           ),
         },
         {
@@ -354,7 +353,7 @@ function SmsHistory({ customerId }: { customerId: string }) {
           render: (m) => (
             <span>
               {m.text}
-              {m.error ? <span className="block text-xs text-red-700">{m.error}</span> : null}
+              {m.error ? <span className="block text-xs text-danger">{m.error}</span> : null}
             </span>
           ),
         },
@@ -422,10 +421,10 @@ function PaymentModal({
         </Field>
         <p className="text-sm">
           {t('common.debt')}:{' '}
-          <MoneyText value={debt} currency={currency} className="font-medium text-red-700" />
+          <MoneyText value={debt} currency={currency} className="font-medium text-danger" />
         </p>
         <PaymentsEditor rows={rows} onChange={setRows} />
-        <p className="text-xs text-slate-500">{t('customers.paymentCurrencyHint')}</p>
+        <p className="text-xs text-text-2">{t('customers.paymentCurrencyHint')}</p>
         <Field label={t('common.note')}>
           {(fid) => (
             <Textarea id={fid} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

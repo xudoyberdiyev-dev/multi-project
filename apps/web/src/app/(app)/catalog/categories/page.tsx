@@ -57,7 +57,7 @@ export default function CategoriesPage() {
           {create.error ? <ErrorBox error={create.error} /> : null}
           {categories.isLoading ? <Spinner label={t('common.loading')} /> : null}
           {categories.error ? <ErrorBox error={categories.error} /> : null}
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line">
             {(categories.data ?? []).map((c) => (
               <CategoryRow
                 key={c.id}
@@ -109,7 +109,7 @@ function CategoryRow({
     },
   });
   return (
-    <li className={cx('flex flex-wrap items-center gap-2 py-2', selected ? 'bg-indigo-50' : '')}>
+    <li className={cx('flex flex-wrap items-center gap-2 py-2', selected ? 'bg-primary-soft' : '')}>
       {editing ? (
         <>
           <Input
@@ -138,7 +138,7 @@ function CategoryRow({
           >
             {category.name}
           </button>
-          {!category.isActive ? <Badge tone="gray">{t('common.inactive')}</Badge> : null}
+          {!category.isActive ? <Badge tone="neutral">{t('common.inactive')}</Badge> : null}
           {manage ? (
             <>
               <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
@@ -208,7 +208,7 @@ function Attributes({ category, manage }: { category: Category; manage: boolean 
       {attrs.isLoading ? <Spinner label={t('common.loading')} /> : null}
       {attrs.error ? <ErrorBox error={attrs.error} /> : null}
       {attrs.data && !attrs.data.length ? <EmptyState text={t('common.empty')} /> : null}
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-line">
         {(attrs.data ?? []).map((a) => (
           <AttributeRow key={a.id} attribute={a} manage={manage} onSaved={invalidate} />
         ))}
@@ -242,7 +242,7 @@ function AttributeRow({
     return (
       <li className="flex justify-between py-2 text-sm">
         <span>{attribute.name}</span>
-        <span className="text-slate-500">#{attribute.sortOrder}</span>
+        <span className="text-text-2">#{attribute.sortOrder}</span>
       </li>
     );
   }

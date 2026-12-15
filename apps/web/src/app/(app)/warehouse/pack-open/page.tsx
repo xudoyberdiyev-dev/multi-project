@@ -81,7 +81,7 @@ function PackOpenForm() {
           <Field label={t('common.product')}>
             {() =>
               product ? (
-                <div className="flex items-center justify-between rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm">
+                <div className="flex items-center justify-between rounded-theme border border-line bg-bg px-3 py-2 text-sm">
                   <span>{productLabel(product)}</span>
                   <Button size="sm" variant="ghost" onClick={() => setPicked(null)}>
                     {t('common.change')}
@@ -93,7 +93,7 @@ function PackOpenForm() {
             }
           </Field>
           {product && locationId ? (
-            <p className="text-sm text-slate-600">{t('warehouse.available', { count: full })}</p>
+            <p className="text-sm text-text-2">{t('warehouse.available', { count: full })}</p>
           ) : null}
           <Field label={t('warehouse.count')}>
             {(id) => (

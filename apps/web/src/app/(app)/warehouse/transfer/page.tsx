@@ -72,7 +72,7 @@ export default function TransferPage() {
               {(id) => <LocationSelect id={id} value={to} onChange={setTo} />}
             </Field>
           </div>
-          {from && from === to ? <Alert tone="amber">{t('warehouse.sameLocation')}</Alert> : null}
+          {from && from === to ? <Alert tone="warning">{t('warehouse.sameLocation')}</Alert> : null}
           <StockLinesEditor lines={lines} onChange={setLines} locationId={from || undefined} />
           <Field label={t('common.note')}>
             {(id) => (

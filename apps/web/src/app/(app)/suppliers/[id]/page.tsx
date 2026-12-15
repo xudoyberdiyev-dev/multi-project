@@ -78,8 +78,8 @@ export default function SupplierPage() {
             <div className="flex flex-wrap gap-6">
               {CURRENCIES.map((cur) => (
                 <div key={cur}>
-                  <p className="text-xs text-slate-500">{t(`enums.currencyName.${cur}`)}</p>
-                  <p className="text-lg font-semibold text-red-700">
+                  <p className="text-xs text-text-2">{t(`enums.currencyName.${cur}`)}</p>
+                  <p className="text-lg font-semibold text-danger">
                     <MoneyText
                       value={s.balances.find((b) => b.currency === cur)?.debt ?? '0'}
                       currency={cur}
@@ -89,7 +89,7 @@ export default function SupplierPage() {
               ))}
             </div>
             {s.note ? (
-              <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{s.note}</p>
+              <p className="mt-3 whitespace-pre-line text-sm text-text-2">{s.note}</p>
             ) : null}
           </Card>
           {s.totals.length ? (
@@ -97,7 +97,7 @@ export default function SupplierPage() {
               <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                 {s.totals.map((x) => (
                   <div key={x.currency} className="contents">
-                    <dt className="text-slate-500">{t(`enums.currencyName.${x.currency}`)}</dt>
+                    <dt className="text-text-2">{t(`enums.currencyName.${x.currency}`)}</dt>
                     <dd className="sm:col-span-3">
                       {t('suppliers.purchasesTotal')}:{' '}
                       <MoneyText value={x.purchasesTotal} currency={x.currency} /> ·{' '}
@@ -235,7 +235,7 @@ function SupplierPaymentModal({
           />
         </p>
         <PaymentsEditor rows={rows} onChange={setRows} />
-        <p className="text-xs text-slate-500">{t('customers.paymentCurrencyHint')}</p>
+        <p className="text-xs text-text-2">{t('customers.paymentCurrencyHint')}</p>
         <Field label={t('common.note')}>
           {(fid) => (
             <Textarea id={fid} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

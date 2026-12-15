@@ -37,7 +37,7 @@ export function ErrorBox({
     typeof error === 'object' && error !== null && 'code' in error && error.code === 'NETWORK';
   return (
     <Alert
-      tone="red"
+      tone="danger"
       title={message}
       actions={
         onRetry && isNetwork ? (
@@ -97,14 +97,12 @@ export function NoPermission() {
     <EmptyState
       text={
         <>
-          <span className="block text-base font-medium text-slate-700">
-            {t('common.noPermission')}
-          </span>
+          <span className="block text-base font-medium text-text">{t('common.noPermission')}</span>
           <span className="block">{t('common.noPermissionHint')}</span>
         </>
       }
       action={
-        <Link className="text-indigo-600 hover:underline" href="/">
+        <Link className="text-primary hover:underline" href="/">
           {t('common.toHome')}
         </Link>
       }
@@ -130,7 +128,7 @@ export function useDebounced<T>(value: T, ms = 300): T {
 export function DocLink({ id, number }: { id: string | null | undefined; number?: string }) {
   if (!id) return <span>—</span>;
   return (
-    <Link className="text-indigo-600 hover:underline" href={`/documents/${id}`}>
+    <Link className="text-primary hover:underline" href={`/documents/${id}`}>
       {number ?? id.slice(0, 8)}
     </Link>
   );
@@ -138,7 +136,7 @@ export function DocLink({ id, number }: { id: string | null | undefined; number?
 
 export function SuccessBox({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
-    <Alert tone="green" actions={actions}>
+    <Alert tone="success" actions={actions}>
       {children}
     </Alert>
   );

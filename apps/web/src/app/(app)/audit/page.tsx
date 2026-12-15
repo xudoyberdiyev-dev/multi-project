@@ -90,7 +90,7 @@ export default function AuditPage() {
         onClose={() => setOpen(null)}
         wide
       >
-        <pre className="max-h-[60vh] overflow-auto rounded bg-slate-50 p-3 text-xs">
+        <pre className="max-h-[60vh] overflow-auto rounded bg-bg p-3 text-xs">
           {open ? JSON.stringify(open.payload, null, 2) : ''}
         </pre>
       </Modal>

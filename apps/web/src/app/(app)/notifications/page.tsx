@@ -60,7 +60,7 @@ export default function NotificationsPage() {
               key: 'type',
               title: t('common.type'),
               render: (n) => (
-                <Link href={notificationTarget(n)} className="text-indigo-600 hover:underline">
+                <Link href={notificationTarget(n)} className="text-primary hover:underline">
                   {t(`enums.notificationType.${n.type}`)}
                 </Link>
               ),
@@ -78,7 +78,7 @@ export default function NotificationsPage() {
               render: (n) =>
                 n.readAt ? null : (
                   <span className="inline-flex items-center gap-2">
-                    <Badge tone="indigo">{t('notifications.unread')}</Badge>
+                    <Badge tone="primary">{t('notifications.unread')}</Badge>
                     <Button
                       size="sm"
                       variant="ghost"

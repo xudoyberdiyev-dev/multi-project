@@ -71,7 +71,7 @@ export function ReturnLinesTable({
   const products = useProductsMap(sale.lines.map((l) => l.productId));
   return (
     <Table>
-      <thead className="bg-slate-50">
+      <thead className="bg-bg">
         <tr>
           <Th>{t('common.product')}</Th>
           <Th>{t('warehouse.mode')}</Th>
@@ -82,7 +82,7 @@ export function ReturnLinesTable({
           {onDefectiveChange ? <Th>{t('sales.defective')}</Th> : null}
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100">
+      <tbody className="divide-y divide-line">
         {sale.lines.map((l) => {
           const v = qty[l.id] ?? '';
           const bad = !!v && Number.parseInt(v, 10) > l.quantity;
@@ -100,7 +100,7 @@ export function ReturnLinesTable({
               <Td>
                 <Input
                   aria-label={t('sales.returnQty')}
-                  className={`w-20 ${bad ? 'border-red-400' : ''}`}
+                  className={`w-20 ${bad ? 'border-danger' : ''}`}
                   inputMode="numeric"
                   placeholder="0"
                   value={v}

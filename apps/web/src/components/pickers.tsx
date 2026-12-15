@@ -134,18 +134,18 @@ function SearchBox<T>({
         aria-expanded={open}
       />
       {open && query.trim() ? (
-        <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-slate-200 bg-white shadow-lg">
+        <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-theme border border-line bg-card shadow-lg">
           {isFetching && !results.length ? (
-            <li className="px-3 py-2 text-sm text-slate-500">{t('common.loading')}</li>
+            <li className="px-3 py-2 text-sm text-text-2">{t('common.loading')}</li>
           ) : null}
           {!isFetching && !results.length ? (
-            <li className="px-3 py-2 text-sm text-slate-500">{t('common.empty')}</li>
+            <li className="px-3 py-2 text-sm text-text-2">{t('common.empty')}</li>
           ) : null}
           {results.map((r) => (
             <li key={rowKey(r)}>
               <button
                 type="button"
-                className="w-full px-3 py-2 text-left text-sm hover:bg-indigo-50"
+                className="w-full px-3 py-2 text-left text-sm hover:bg-primary-soft"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   onPick(r);
@@ -205,11 +205,11 @@ export function ProductSearch({
           <span>
             {productLabel(p)}
             {!p.isActive ? (
-              <span className="ml-2 text-xs text-red-600">{t('catalog.notForSale')}</span>
+              <span className="ml-2 text-xs text-danger">{t('catalog.notForSale')}</span>
             ) : null}
           </span>
           {locationId ? (
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-text-2">
               {t('sales.inStock', { count: stockBy.get(p.id) ?? 0 })}
             </span>
           ) : null}
@@ -236,10 +236,10 @@ export function CustomerPicker({
   });
   if (value) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm">
+      <div className="flex items-center justify-between gap-2 rounded-theme border border-line bg-bg px-3 py-2 text-sm">
         <span>
           {value.name}
-          {value.phone ? <span className="ml-2 text-slate-500">{value.phone}</span> : null}
+          {value.phone ? <span className="ml-2 text-text-2">{value.phone}</span> : null}
         </span>
         <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
           {t('common.change')}
@@ -262,9 +262,9 @@ export function CustomerPicker({
       render={(c) => (
         <span className="flex justify-between gap-2">
           <span>
-            {c.name} <span className="text-slate-500">{c.phone ?? ''}</span>
+            {c.name} <span className="text-text-2">{c.phone ?? ''}</span>
           </span>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-text-2">
             {c.balances
               .filter((b) => !isZero(b.debt))
               .map((b) => (
@@ -272,7 +272,7 @@ export function CustomerPicker({
                   key={b.currency}
                   value={b.debt}
                   currency={b.currency}
-                  className="ml-2 text-red-600"
+                  className="ml-2 text-danger"
                 />
               ))}
           </span>
@@ -299,7 +299,7 @@ export function SupplierPicker({
   });
   if (value) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm">
+      <div className="flex items-center justify-between gap-2 rounded-theme border border-line bg-bg px-3 py-2 text-sm">
         <span>{value.name}</span>
         <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
           {t('common.change')}
@@ -321,7 +321,7 @@ export function SupplierPicker({
       }}
       render={(s) => (
         <span>
-          {s.name} <span className="text-slate-500">{s.phone ?? ''}</span>
+          {s.name} <span className="text-text-2">{s.phone ?? ''}</span>
         </span>
       )}
     />
@@ -382,7 +382,7 @@ export function PaymentsEditor({
           )}
           <Input
             aria-label={t('common.amount')}
-            className={cx('w-40', r.amount && !isValidMoneyInput(r.amount) ? 'border-red-400' : '')}
+            className={cx('w-40', r.amount && !isValidMoneyInput(r.amount) ? 'border-danger' : '')}
             inputMode="decimal"
             value={r.amount}
             placeholder="0"

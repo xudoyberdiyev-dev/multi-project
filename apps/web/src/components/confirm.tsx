@@ -50,7 +50,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-3 text-sm text-slate-700">
+      <div className="flex flex-col gap-3 text-sm text-text">
         {children}
         {error ? <ErrorBox error={error} /> : null}
       </div>

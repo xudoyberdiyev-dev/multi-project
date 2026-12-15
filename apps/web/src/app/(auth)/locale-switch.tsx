@@ -7,7 +7,7 @@ export function LocaleSwitch() {
   return (
     <button
       type="button"
-      className="text-xs text-slate-500 hover:text-slate-800"
+      className="text-xs text-text-2 hover:text-text"
       onClick={() => setLocale(locale === 'UZ_LATN' ? 'UZ_CYRL' : 'UZ_LATN')}
     >
       {locale === 'UZ_LATN' ? 'Кирилл' : 'Lotin'}

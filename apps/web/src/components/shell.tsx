@@ -34,13 +34,13 @@ function useOnline(): boolean {
 export function RateBadge() {
   const { t } = useI18n();
   const { data, isError } = useRate();
-  if (isError) return <Badge tone="red">{t('rate.unavailable')}</Badge>;
+  if (isError) return <Badge tone="danger">{t('rate.unavailable')}</Badge>;
   if (!data) return null;
   return (
-    <span className="flex items-center gap-2 text-xs text-slate-600">
+    <span className="flex items-center gap-2 text-xs text-text-2">
       {t('rate.value', { rate: formatNumber(data.rate, 2) })}
       {data.isStale ? (
-        <Badge tone="amber">{t('rate.stale', { date: formatDate(data.date) })}</Badge>
+        <Badge tone="warning">{t('rate.stale', { date: formatDate(data.date) })}</Badge>
       ) : null}
     </span>
   );
@@ -73,7 +73,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="flex flex-col gap-4 p-3" aria-label={t('nav.menu')}>
       {sections.map((s) => (
         <div key={s.key}>
-          <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-text-3">
             <span aria-hidden className="mr-1">
               {s.icon}
             </span>
@@ -86,16 +86,16 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   href={i.href}
                   onClick={onNavigate}
                   className={cx(
-                    'block rounded-md px-2 py-1.5 text-sm',
+                    'block rounded-theme px-2 py-1.5 text-sm',
                     isActive(i.href)
-                      ? 'bg-indigo-50 font-medium text-indigo-700'
-                      : 'text-slate-700 hover:bg-slate-100',
+                      ? 'bg-primary-soft font-medium text-primary'
+                      : 'text-text hover:bg-bg',
                   )}
                 >
                   {t(`nav.items.${i.key}`)}
                   {i.key === 'notifications' && unread > 0 ? (
                     <span
-                      className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white"
+                      className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-danger px-1.5 text-xs font-semibold text-on-primary"
                       aria-label={t('notifications.unreadCount', { count: unread })}
                     >
                       {unread > 99 ? '99+' : unread}
@@ -141,21 +141,18 @@ function ShellInner({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block">
-        <div className="border-b border-slate-100 px-4 py-4">
-          <Link href="/" className="text-base font-semibold text-indigo-700">
+      <aside className="hidden w-60 shrink-0 border-r border-line bg-card md:block">
+        <div className="border-b border-line px-4 py-4">
+          <Link href="/" className="text-base font-semibold text-primary">
             {t('app.name')}
           </Link>
         </div>
         <Sidebar />
       </aside>
       {menuOpen ? (
-        <div
-          className="fixed inset-0 z-40 bg-slate-900/40 md:hidden"
-          onClick={() => setMenuOpen(false)}
-        >
+        <div className="fixed inset-0 z-40 bg-text/40 md:hidden" onClick={() => setMenuOpen(false)}>
           <aside
-            className="h-full w-64 overflow-y-auto bg-white"
+            className="h-full w-64 overflow-y-auto bg-card"
             onClick={(e) => e.stopPropagation()}
           >
             <Sidebar onNavigate={() => setMenuOpen(false)} />
@@ -163,7 +160,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         </div>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-card px-4 py-2">
           <div className="flex items-center gap-3">
             <Button variant="ghost" className="md:hidden" onClick={() => setMenuOpen(true)}>
               ☰ {t('nav.menu')}
@@ -172,7 +169,7 @@ function ShellInner({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-3 text-sm">
             {me ? (
-              <Link href="/settings/profile" className="text-slate-700 hover:underline">
+              <Link href="/settings/profile" className="text-text hover:underline">
                 {me.fullName}
               </Link>
             ) : null}
@@ -183,7 +180,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         </header>
         {!online ? (
           <div className="px-4 pt-3">
-            <Alert tone="amber">{t('common.offline')}</Alert>
+            <Alert tone="warning">{t('common.offline')}</Alert>
           </div>
         ) : null}
         <main className="flex-1 p-4 md:p-6">

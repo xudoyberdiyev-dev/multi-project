@@ -51,10 +51,10 @@ function TemplateForm({ template }: { template: SmsTemplate }) {
     <Card>
       <div className="flex flex-col gap-3">
         {template.provider === 'log' ? (
-          <Alert tone="amber">{t('settings.smsProviderLog')}</Alert>
+          <Alert tone="warning">{t('settings.smsProviderLog')}</Alert>
         ) : null}
         {template.isDefault ? (
-          <p className="text-xs text-slate-500">{t('settings.smsIsDefault')}</p>
+          <p className="text-xs text-text-2">{t('settings.smsIsDefault')}</p>
         ) : null}
         <Field
           label={t('settings.smsText')}
@@ -80,11 +80,9 @@ function TemplateForm({ template }: { template: SmsTemplate }) {
           ))}
         </div>
         <div>
-          <p className="text-xs font-medium text-slate-600">{t('settings.smsPreview')}</p>
-          <p className="mt-1 whitespace-pre-line rounded bg-slate-50 p-3 text-sm">
-            {renderSample(text)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">{text.length} / 160</p>
+          <p className="text-xs font-medium text-text-2">{t('settings.smsPreview')}</p>
+          <p className="mt-1 whitespace-pre-line rounded bg-bg p-3 text-sm">{renderSample(text)}</p>
+          <p className="mt-1 text-xs text-text-2">{text.length} / 160</p>
         </div>
         {error ? <ErrorBox error={error} /> : null}
         {saved ? <SuccessBox>{t('common.saved')}</SuccessBox> : null}

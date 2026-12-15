@@ -13,11 +13,9 @@ import { isZero } from '@multishop/shared/money';
 
 function Stat({ title, children, href }: { title: string; children: ReactNode; href?: string }) {
   const body = (
-    <div className="h-full rounded-lg border border-slate-200 bg-white p-4 shadow-sm hover:border-indigo-200">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{title}</p>
-      <div className="mt-2 flex flex-col gap-1 text-lg font-semibold text-slate-900">
-        {children}
-      </div>
+    <div className="h-full rounded-theme border border-line bg-card p-4 shadow-sm hover:border-primary-border">
+      <p className="text-xs font-medium uppercase tracking-wide text-text-2">{title}</p>
+      <div className="mt-2 flex flex-col gap-1 text-lg font-semibold text-text">{children}</div>
     </div>
   );
   return href ? <Link href={href}>{body}</Link> : body;
@@ -67,13 +65,13 @@ export default function DashboardPage() {
               d.salesToday.map((s) => (
                 <span key={s.currency}>
                   <MoneyText value={s.total} currency={s.currency} />
-                  <span className="ml-2 text-xs font-normal text-slate-500">
+                  <span className="ml-2 text-xs font-normal text-text-2">
                     {t('dashboard.salesCount', { count: s.count })}
                   </span>
                 </span>
               ))
             ) : (
-              <span className="text-sm font-normal text-slate-500">{t('dashboard.noData')}</span>
+              <span className="text-sm font-normal text-text-2">{t('dashboard.noData')}</span>
             )}
           </Stat>
           {d.profitToday ? (
@@ -90,14 +88,14 @@ export default function DashboardPage() {
               .map((x) => (
                 <MoneyText
                   key={x.currency}
-                  className="text-red-600"
+                  className="text-danger"
                   value={x.amount}
                   currency={x.currency}
                 />
               ))}
           </Stat>
           <Stat title={t('dashboard.lowStock')} href="/stock?lowOnly=1">
-            <span className={d.lowStockCount ? 'text-amber-600' : undefined}>
+            <span className={d.lowStockCount ? 'text-warning' : undefined}>
               {t('dashboard.lowStockCount', { count: d.lowStockCount })}
             </span>
           </Stat>
@@ -109,7 +107,7 @@ export default function DashboardPage() {
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase text-slate-500">
+                <tr className="text-left text-xs uppercase text-text-2">
                   <th className="py-1 pr-4">{t('common.method')}</th>
                   {CURRENCIES.map((c) => (
                     <th key={c} className="py-1 pr-4 text-right">
@@ -120,7 +118,7 @@ export default function DashboardPage() {
               </thead>
               <tbody>
                 {PAYMENT_METHODS.map((m) => (
-                  <tr key={m} className="border-t border-slate-100">
+                  <tr key={m} className="border-t border-line">
                     <td className="py-1 pr-4">{t(`enums.paymentMethod.${m}`)}</td>
                     {CURRENCIES.map((c) => (
                       <td key={c} className="py-1 pr-4 text-right">

@@ -63,7 +63,7 @@ export function DataTable<T>({
   return (
     <div>
       <Table>
-        <thead className="bg-slate-50">
+        <thead className="bg-bg">
           <tr>
             {columns.map((c) => (
               <Th key={c.key} className={c.className}>
@@ -72,11 +72,11 @@ export function DataTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody className="divide-y divide-line bg-card">
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
-              className={onRowClick ? 'cursor-pointer hover:bg-slate-50' : undefined}
+              className={onRowClick ? 'cursor-pointer hover:bg-bg' : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
             >
               {columns.map((c) => (

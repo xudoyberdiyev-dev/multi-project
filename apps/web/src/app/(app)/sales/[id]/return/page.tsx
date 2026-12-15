@@ -75,7 +75,7 @@ export default function SaleReturnPage() {
               onDefectiveChange={can('writeoff.create') ? setDefective : undefined}
             />
             {Object.values(defective).some(Boolean) ? (
-              <p className="text-xs text-slate-500">{t('sales.defectiveHint')}</p>
+              <p className="text-xs text-text-2">{t('sales.defectiveHint')}</p>
             ) : null}
             <Field label={t('sales.refund')} hint={t('sales.refundHint')}>
               {() => (

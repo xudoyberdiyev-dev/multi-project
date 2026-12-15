@@ -22,6 +22,7 @@ import {
   useProductsMap,
   useSupplier,
 } from '@/lib/queries';
+import { documentStatusTone } from '@/lib/status-tone';
 import { useDocumentSubmit } from '@/lib/use-submit';
 import { DocLink, ErrorBox, MoneyText } from './common';
 import { ConfirmDialog } from './confirm';
@@ -29,11 +30,7 @@ import { Badge, Button, Card, Field, Select, Table, Td, Textarea, Th } from './u
 
 export function StatusBadge({ status }: { status: Doc['status'] }) {
   const { t } = useI18n();
-  return (
-    <Badge tone={status === 'POSTED' ? 'green' : 'red'}>
-      {t(`enums.documentStatus.${status}`)}
-    </Badge>
-  );
+  return <Badge tone={documentStatusTone(status)}>{t(`enums.documentStatus.${status}`)}</Badge>;
 }
 
 /** GET /sales/{id} (SaleView) → umumiy hujjat ko'rinishi (DocumentDetails uchun). */
@@ -150,8 +147,8 @@ const RECEIPT_FORMAT_KEY = 'ms.receiptFormat';
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col">
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="text-sm text-slate-900">{children}</dd>
+      <dt className="text-xs text-text-2">{label}</dt>
+      <dd className="text-sm text-text">{children}</dd>
     </div>
   );
 }
@@ -236,20 +233,14 @@ export function DocumentDetails({ doc, sale }: { doc: Doc; sale?: SaleView }) {
           ) : null}
           {doc.customerId ? (
             <Row label={t('sales.customer')}>
-              <Link
-                className="text-indigo-600 hover:underline"
-                href={`/customers/${doc.customerId}`}
-              >
+              <Link className="text-primary hover:underline" href={`/customers/${doc.customerId}`}>
                 {customer.data?.name ?? doc.customerId.slice(0, 8)}
               </Link>
             </Row>
           ) : null}
           {doc.supplierId ? (
             <Row label={t('warehouse.supplier')}>
-              <Link
-                className="text-indigo-600 hover:underline"
-                href={`/suppliers/${doc.supplierId}`}
-              >
+              <Link className="text-primary hover:underline" href={`/suppliers/${doc.supplierId}`}>
                 {supplier.data?.name ?? doc.supplierId.slice(0, 8)}
               </Link>
             </Row>
@@ -340,7 +331,7 @@ export function DocumentDetails({ doc, sale }: { doc: Doc; sale?: SaleView }) {
       {doc.lines.length ? (
         <Card title={t('common.lines')}>
           <Table>
-            <thead className="bg-slate-50">
+            <thead className="bg-bg">
               <tr>
                 <Th>{t('common.product')}</Th>
                 <Th>{t('warehouse.mode')}</Th>
@@ -354,7 +345,7 @@ export function DocumentDetails({ doc, sale }: { doc: Doc; sale?: SaleView }) {
                 {hasCost ? <Th className="text-right">{t('documents.costAmount')}</Th> : null}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {doc.lines.map((l) => (
                 <tr key={l.id}>
                   <Td className="whitespace-normal">{productLabel(products.get(l.productId))}</Td>
@@ -391,14 +382,14 @@ export function DocumentDetails({ doc, sale }: { doc: Doc; sale?: SaleView }) {
       {doc.payments.length ? (
         <Card title={t('common.payments')}>
           <Table>
-            <thead className="bg-slate-50">
+            <thead className="bg-bg">
               <tr>
                 <Th>{t('common.method')}</Th>
                 <Th>{t('common.currency')}</Th>
                 <Th className="text-right">{t('common.amount')}</Th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {doc.payments.map((p) => (
                 <tr key={p.id}>
                   <Td>{t(`enums.paymentMethod.${p.method}`)}</Td>

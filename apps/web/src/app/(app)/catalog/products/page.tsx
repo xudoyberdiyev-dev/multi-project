@@ -71,7 +71,7 @@ export default function ProductsPage() {
                   {p.name}
                   {!p.isActive ? (
                     <span className="ml-2">
-                      <Badge tone="red">{t('catalog.notForSale')}</Badge>
+                      <Badge tone="danger">{t('catalog.notForSale')}</Badge>
                     </span>
                   ) : null}
                 </span>

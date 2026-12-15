@@ -84,7 +84,7 @@ export function StockLinesEditor({
       />
       {lines.length ? (
         <Table>
-          <thead className="bg-slate-50">
+          <thead className="bg-bg">
             <tr>
               <Th>{t('common.product')}</Th>
               <Th>{t('warehouse.mode')}</Th>
@@ -93,7 +93,7 @@ export function StockLinesEditor({
               <Th />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {lines.map((l) => {
               const sizes = sizesFor(l.product, packConfigs);
               const modes: LineMode[] =

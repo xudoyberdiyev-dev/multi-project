@@ -62,7 +62,7 @@ export default function PackConfigsPage() {
         {configs.data && !configs.data.length ? <EmptyState text={t('common.empty')} /> : null}
         {configs.data?.length ? (
           <Table>
-            <thead className="bg-slate-50">
+            <thead className="bg-bg">
               <tr>
                 <Th>{t('common.name')}</Th>
                 <Th>{t('catalog.items')}</Th>
@@ -70,7 +70,7 @@ export default function PackConfigsPage() {
                 <Th />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {configs.data.map((c) => (
                 <tr key={c.id}>
                   <Td>{c.name}</Td>
@@ -78,7 +78,7 @@ export default function PackConfigsPage() {
                   <Td className="text-right tabular-nums">{c.totalUnits}</Td>
                   <Td className="text-right">
                     {c.inUse ? (
-                      <Badge tone="gray">{t('catalog.inUse')}</Badge>
+                      <Badge tone="neutral">{t('catalog.inUse')}</Badge>
                     ) : manage ? (
                       <Button size="sm" variant="ghost" onClick={() => setEditing(c)}>
                         {t('common.edit')}
@@ -90,7 +90,7 @@ export default function PackConfigsPage() {
             </tbody>
           </Table>
         ) : null}
-        <p className="mt-3 text-xs text-slate-500">{t('catalog.inUseHint')}</p>
+        <p className="mt-3 text-xs text-text-2">{t('catalog.inUseHint')}</p>
       </Card>
       {editing ? (
         <PackConfigModal
@@ -194,7 +194,7 @@ function PackConfigModal({ config, onClose }: { config: PackConfig | null; onClo
               + {t('catalog.addSize')}
             </Button>
           </div>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-text-2">
             {t('catalog.totalUnits')}: <b>{total}</b>
           </p>
         </div>

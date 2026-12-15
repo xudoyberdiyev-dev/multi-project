@@ -82,11 +82,11 @@ function ProductStockView() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title={t('stock.title')}>
             <dl className="grid grid-cols-2 gap-2 text-sm">
-              <dt className="text-slate-500">{t('stock.fullPacks')}</dt>
+              <dt className="text-text-2">{t('stock.fullPacks')}</dt>
               <dd className="font-medium">
                 <Num value={s.fullPacks} />
               </dd>
-              <dt className="text-slate-500">{t('stock.openPackUnits')}</dt>
+              <dt className="text-text-2">{t('stock.openPackUnits')}</dt>
               <dd className="font-medium">
                 <Num
                   value={s.openPacks
@@ -94,21 +94,21 @@ function ProductStockView() {
                     .reduce((n, p) => n + p.items.reduce((m, i) => m + i.quantity, 0), 0)}
                 />
               </dd>
-              <dt className="text-slate-500">{t('stock.pieces')}</dt>
+              <dt className="text-text-2">{t('stock.pieces')}</dt>
               <dd className="font-medium">{composition(s.pieces)}</dd>
             </dl>
           </Card>
           <Card title={t('stock.openPacks')}>
             {s.openPacks.filter((p) => p.status === 'OPEN').length ? (
               <Table>
-                <thead className="bg-slate-50">
+                <thead className="bg-bg">
                   <tr>
                     <Th>{t('stock.openedAt')}</Th>
                     <Th>{t('stock.origin')}</Th>
                     <Th>{t('stock.composition')}</Th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {s.openPacks
                     .filter((p) => p.status === 'OPEN')
                     .map((p) => (
@@ -127,7 +127,7 @@ function ProductStockView() {
           <Card title={t('stock.batches')} className="lg:col-span-2">
             {s.batches.length ? (
               <Table>
-                <thead className="bg-slate-50">
+                <thead className="bg-bg">
                   <tr>
                     <Th>{t('stock.receivedAt')}</Th>
                     <Th>{t('stock.composition')}</Th>
@@ -138,7 +138,7 @@ function ProductStockView() {
                     <Th className="text-right">{t('common.rate')}</Th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {s.batches.map((b) => (
                     <tr key={b.id}>
                       <Td>{formatDate(b.receivedAt)}</Td>

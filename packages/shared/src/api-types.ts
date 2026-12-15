@@ -116,6 +116,19 @@ export interface AttributeValue {
   attributeDefinitionId: string;
   value: string;
 }
+/** Shtrix-kod birligi (Sprint 6): PACK — to'liq qadoq, UNIT — juft yoki dona. */
+export type BarcodeUnit = 'PACK' | 'UNIT';
+export interface ProductBarcode {
+  code: string;
+  unit: BarcodeUnit;
+  /** PACK — ""; UNIT — o'lcham (o'lchamsiz dona — ""). */
+  size: string;
+}
+/** `GET /products/barcode/{code}` javobi. */
+export interface BarcodeLookup {
+  product: Product;
+  match: ProductBarcode;
+}
 export interface Product {
   id: string;
   categoryId: string;
@@ -134,6 +147,8 @@ export interface Product {
   retailUnitPrice: Money | null;
   sizes: ProductSize[];
   attributes: AttributeValue[];
+  /** Sprint 6; eski API javobida bo'lmasligi mumkin. */
+  barcodes?: ProductBarcode[];
   stockUnits: number;
 }
 export interface ProductInput {
@@ -147,6 +162,8 @@ export interface ProductInput {
   minStock?: number | null;
   isActive?: boolean;
   attributes?: AttributeValue[];
+  /** PATCH da berilsa — to'liq almashtiriladi. */
+  barcodes?: { code: string; unit: BarcodeUnit; size?: string }[];
 }
 export interface ProductPricesInput {
   priceCurrency: Currency;

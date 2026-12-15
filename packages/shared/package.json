@@ -9,6 +9,7 @@
     "./money": "./src/money.ts",
     "./format": "./src/format.ts",
     "./idempotency": "./src/idempotency.ts",
+    "./barcode": "./src/barcode.ts",
     "./problem": "./src/problem.ts",
     "./reports": "./src/reports.ts",
     "./notifications": "./src/notifications.ts",

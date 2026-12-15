@@ -1,5 +1,6 @@
 import { cmpMoney, dec, isPositive, Money, toMoneyString, type MoneyValue } from '../money';
 import type {
+  BarcodeLookup,
   Currency,
   LineMode,
   PackOpeningNeed,
@@ -99,6 +100,30 @@ export function addItem(items: CartItem[], item: CartItem): CartItem[] {
     }
   }
   return [...items, item];
+}
+
+/**
+ * Skanerlangan shtrix-kod (`GET /products/barcode/{code}`) → savat qatori, miqdor 1:
+ * PACK → to'liq qadoq, qadoqli tovarning UNIT → juft (o'lcham bilan), donali tovar → dona.
+ * To'g'ridan-to'g'ri qo'shib bo'lmasa (tovar sotuvdan olingan, o'lcham noma'lum yoki o'chirilgan)
+ * null — UI tovarni oddiy tanlov oynasida ochadi.
+ */
+export function itemFromBarcode(lookup: BarcodeLookup, key: string): CartItem | null {
+  const { product: p, match } = lookup;
+  if (!p.isActive) return null;
+  const base = {
+    key,
+    product: { id: p.id, name: p.name, article: p.article, color: p.color, unitKind: p.unitKind },
+    discount: '',
+  };
+  if (p.unitKind === 'PACKED') {
+    if (match.unit === 'PACK') return { ...base, mode: 'FULL_PACK', quantity: 1 };
+    return match.size ? { ...base, mode: 'UNIT', size: match.size, quantity: 1 } : null;
+  }
+  if (match.unit !== 'UNIT') return null;
+  const sizes = p.sizes.filter((s) => s.isActive).map((s) => s.size);
+  if (sizes.length ? !sizes.includes(match.size) : match.size !== '') return null;
+  return { ...base, mode: 'PIECE', size: match.size, quantity: 1 };
 }
 
 const moneyOrUndefined = (v: string): string | undefined => {

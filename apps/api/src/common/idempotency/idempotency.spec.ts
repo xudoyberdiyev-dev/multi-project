@@ -1,52 +1,31 @@
-import { AuthUser } from '../auth/auth-user';
-import { IdempotencyService } from './idempotency.service';
-import { IDEMPOTENCY_TTL_MS, InMemoryIdempotencyStore } from './idempotency.store';
+import { canonicalJson, requestHash } from './request-hash';
 
-const user = (userId = 'u1', companyId = 'c1'): AuthUser => ({
-  userId,
-  companyId,
-  permissions: new Set(),
-});
-
-describe('idempotency', () => {
-  it('store expires entries after the TTL (24h)', async () => {
-    let now = 1_000;
-    const store = new InMemoryIdempotencyStore(() => now);
-    await store.put('k', 'doc-1');
-    now += IDEMPOTENCY_TTL_MS - 1;
-    expect(await store.get('k')).toBe('doc-1');
-    now += 1;
-    expect(await store.get('k')).toBeNull();
-  });
-
-  it('same key + same user → create runs once; other user or key → runs again', async () => {
-    const service = new IdempotencyService(new InMemoryIdempotencyStore());
-    let n = 0;
-    const create = () => Promise.resolve(`doc-${++n}`);
-    expect(await service.run(user(), 'a', create)).toBe('doc-1');
-    expect(await service.run(user(), 'a', create)).toBe('doc-1');
-    expect(await service.run(user('u2'), 'a', create)).toBe('doc-2');
-    expect(await service.run(user('u1', 'c2'), 'a', create)).toBe('doc-3');
-    expect(await service.run(user(), 'b', create)).toBe('doc-4');
-  });
-
-  it('concurrent requests with the same key share one creation', async () => {
-    const service = new IdempotencyService(new InMemoryIdempotencyStore());
-    let n = 0;
-    const create = () => new Promise<string>((r) => setTimeout(() => r(`doc-${++n}`), 20));
-    const results = await Promise.all([
-      service.run(user(), 'x', create),
-      service.run(user(), 'x', create),
-    ]);
-    expect(results).toEqual(['doc-1', 'doc-1']);
-    expect(n).toBe(1);
-  });
-
-  it('a failed creation does not burn the key', async () => {
-    const service = new IdempotencyService(new InMemoryIdempotencyStore());
-    await expect(service.run(user(), 'f', () => Promise.reject(new Error('boom')))).rejects.toThrow(
-      'boom',
+// Doimiy ombor (IdempotencyRecord) xatti-harakati e2e testlarda: test/idempotency.e2e-spec.ts.
+describe('idempotency request hash', () => {
+  it('ignores object key order and undefined fields', () => {
+    expect(canonicalJson({ b: 1, a: { d: [1, { z: 1, y: 2 }], c: undefined } })).toBe(
+      '{"a":{"d":[1,{"y":2,"z":1}]},"b":1}',
     );
-    expect(await service.run(user(), 'f', () => Promise.resolve('doc-ok'))).toBe('doc-ok');
+    expect(requestHash({ body: { a: '1', b: '2' }, params: {} })).toBe(
+      requestHash({ params: {}, body: { b: '2', a: '1' } }),
+    );
+  });
+
+  it('differs when a value, array order or path parameter differs', () => {
+    const base = requestHash({ params: { id: 'x' }, body: { lines: [1, 2], amount: '10.00' } });
+    expect(requestHash({ params: { id: 'y' }, body: { lines: [1, 2], amount: '10.00' } })).not.toBe(
+      base,
+    );
+    expect(requestHash({ params: { id: 'x' }, body: { lines: [2, 1], amount: '10.00' } })).not.toBe(
+      base,
+    );
+    expect(requestHash({ params: { id: 'x' }, body: { lines: [1, 2], amount: '10.0' } })).not.toBe(
+      base,
+    );
+  });
+
+  it('is a 64-char hex SHA-256 and handles empty bodies', () => {
+    expect(requestHash(undefined)).toMatch(/^[0-9a-f]{64}$/);
+    expect(requestHash(null)).toBe(requestHash(undefined));
   });
 });

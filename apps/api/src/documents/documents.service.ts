@@ -7,12 +7,14 @@ import {
   LedgerKind,
   PaymentMethod,
   Prisma,
+  SaleKind,
   WriteOffReason,
 } from '@prisma/client';
 import { AuditService } from '../common/audit/audit.service';
 import { AuthUser } from '../common/auth/auth-user';
 import { notFound, validationError } from '../common/errors/api-errors';
 import { BusinessError } from '../common/errors/business-error';
+import { IdempotencyRequest } from '../common/idempotency/idempotency-key.decorator';
 import { IdempotencyService } from '../common/idempotency/idempotency.service';
 import { uuidv7 } from '../common/ids/uuid7';
 import { DEFAULT_LIMIT, decodeCursor, encodeCursor, Page } from '../common/pagination/cursor';
@@ -36,6 +38,7 @@ export const DOCUMENT_PREFIXES: Partial<Record<DocumentType, string>> = {
   PURCHASE: 'KR',
   TRANSFER: 'KC',
   PACK_OPEN: 'QO',
+  SALE: 'SV',
   WRITE_OFF: 'BR',
   EXPENSE: 'XR',
   REVERSAL: 'BK',
@@ -48,6 +51,7 @@ const CANCELLABLE: ReadonlySet<DocumentType> = new Set<DocumentType>([
   DocumentType.TRANSFER,
   DocumentType.WRITE_OFF,
   DocumentType.EXPENSE,
+  DocumentType.SALE,
 ]);
 
 /** Interaktiv tranzaksiya sozlamalari: qulf kutish uchun yetarli vaqt. */
@@ -62,9 +66,13 @@ export interface DocumentHeaderInput {
   toLocationId?: string | null;
   supplierId?: string | null;
   customerId?: string | null;
+  saleKind?: SaleKind | null;
   subtotal?: Prisma.Decimal.Value;
+  discountTotal?: Prisma.Decimal.Value;
+  discountById?: string | null;
   total?: Prisma.Decimal.Value;
   costTotal?: Prisma.Decimal.Value;
+  dueDate?: Date | null;
   expenseKind?: ExpenseKind | null;
   writeOffReason?: WriteOffReason | null;
   note?: string | null;
@@ -133,11 +141,15 @@ export class DocumentsService {
         toLocationId: input.toLocationId ?? null,
         supplierId: input.supplierId ?? null,
         customerId: input.customerId ?? null,
+        saleKind: input.saleKind ?? null,
         currency: input.currency,
         rate: input.rate,
         subtotal: input.subtotal ?? 0,
+        discountTotal: input.discountTotal ?? 0,
+        discountById: input.discountById ?? null,
         total: input.total ?? 0,
         costTotal: input.costTotal ?? 0,
+        dueDate: input.dueDate ?? null,
         expenseKind: input.expenseKind ?? null,
         writeOffReason: input.writeOffReason ?? null,
         note: input.note ?? null,
@@ -202,6 +214,62 @@ export class DocumentsService {
       DO UPDATE SET debt = "SupplierBalance".debt + EXCLUDED.debt`;
   }
 
+  /**
+   * Mijoz balansi qatorini (yo'q bo'lsa yaratib) `FOR UPDATE` bilan qulflaydi va qaytaradi.
+   * Mijoz qarzi/avansini o'zgartiruvchi har hujjat ledger yozishdan OLDIN shuni chaqiradi —
+   * parallel savdolar bir avansni ikki marta ishlata olmaydi (FR-SAV-10, NFR-06).
+   */
+  async lockCustomerBalance(
+    tx: Tx,
+    companyId: string,
+    customerId: string,
+    currency: Currency,
+  ): Promise<{ debt: Prisma.Decimal; advance: Prisma.Decimal }> {
+    await tx.$executeRaw`
+      INSERT INTO "CustomerBalance" ("customerId", currency, "companyId", debt, advance)
+      VALUES (${customerId}::uuid, ${currency}::"Currency", ${companyId}::uuid, 0, 0)
+      ON CONFLICT ("customerId", currency) DO NOTHING`;
+    const rows = await tx.$queryRaw<{ debt: Prisma.Decimal; advance: Prisma.Decimal }[]>`
+      SELECT debt, advance FROM "CustomerBalance"
+      WHERE "customerId" = ${customerId}::uuid AND currency = ${currency}::"Currency"
+      FOR UPDATE`;
+    return rows[0];
+  }
+
+  /**
+   * Mijoz qarzi yoki avansi harakati: ledger yozuvi (ishorali) va balans keshi.
+   * Balans avval `lockCustomerBalance` bilan qulflangan bo'lishi kerak.
+   */
+  async addCustomerLedger(
+    tx: Tx,
+    companyId: string,
+    documentId: string,
+    customerId: string,
+    kind: LedgerKind,
+    currency: Currency,
+    amount: Prisma.Decimal,
+    dueDate: Date | null = null,
+  ): Promise<void> {
+    if (amount.isZero()) return;
+    await tx.counterpartyLedger.create({
+      data: {
+        id: uuidv7(),
+        companyId,
+        documentId,
+        customerId,
+        kind,
+        currency,
+        amount,
+        dueDate,
+      },
+    });
+    const field = kind === LedgerKind.DEBT ? 'debt' : 'advance';
+    await tx.customerBalance.update({
+      where: { customerId_currency: { customerId, currency } },
+      data: { [field]: { increment: amount } },
+    });
+  }
+
   async logPost(
     tx: Tx,
     user: AuthUser,
@@ -223,17 +291,33 @@ export class DocumentsService {
 
   /**
    * Hujjat yaratuvchi POST: Idempotency-Key bilan bir marta bajariladi, so'ng to'liq hujjat
-   * (chaqiruvchining ruxsatlari bo'yicha) qaytariladi.
+   * (chaqiruvchining ruxsatlari bo'yicha) qaytariladi. Kalit yozuvi hujjat bilan bitta
+   * tranzaksiyada saqlanadi (IdempotencyService).
    */
-  async post(
+  post(
     user: AuthUser,
-    idempotencyKey: string,
+    idem: IdempotencyRequest,
     create: (tx: Tx) => Promise<string>,
   ): Promise<DocumentView> {
-    const id = await this.idempotency.run(user, idempotencyKey, () =>
-      this.prisma.$transaction((tx) => create(tx), DOCUMENT_TX_OPTIONS),
+    return this.postWith(user, idem, create, (tx, id) => this.get(user, id, tx));
+  }
+
+  /** `post` ning umumiy shakli: javob ko'rinishini chaqiruvchi beradi (masalan, savdo). */
+  postWith<T>(
+    user: AuthUser,
+    idem: IdempotencyRequest,
+    create: (tx: Tx) => Promise<string>,
+    view: (tx: Tx, id: string) => Promise<T>,
+  ): Promise<T> {
+    return this.idempotency.execute<T>(
+      user,
+      idem,
+      (fn) => withDeadlockRetry(() => this.prisma.$transaction(fn, DOCUMENT_TX_OPTIONS)),
+      async (tx) => {
+        const documentId = await create(tx);
+        return { documentId, body: await view(tx, documentId) };
+      },
     );
-    return this.get(user, id);
   }
 
   async get(user: AuthUser, id: string, tx: Tx = this.prisma): Promise<DocumentView> {
@@ -283,9 +367,9 @@ export class DocumentsService {
     user: AuthUser,
     id: string,
     note: string,
-    idempotencyKey: string,
+    idem: IdempotencyRequest,
   ): Promise<DocumentView> {
-    return this.post(user, idempotencyKey, async (tx) => {
+    return this.post(user, idem, async (tx) => {
       const cid = user.companyId;
       // Bir vaqtda ikki bekor qilishni oldini olish uchun asl hujjat qulflanadi.
       const locked = await tx.$queryRaw<{ id: string }[]>`
@@ -335,7 +419,9 @@ export class DocumentsService {
         toLocationId: original.toLocationId,
         supplierId: original.supplierId,
         customerId: original.customerId,
+        saleKind: original.saleKind,
         subtotal: neg(original.subtotal),
+        discountTotal: neg(original.discountTotal),
         total: neg(original.total),
         costTotal: neg(original.costTotal),
         expenseKind: original.expenseKind,
@@ -401,6 +487,8 @@ export class DocumentsService {
             entry.currency,
             neg(entry.amount),
           );
+        } else if (entry.customerId) {
+          await this.reverseCustomerEntry(tx, cid, reversal.id, entry);
         } else {
           throw new Error(`Unsupported ledger entry ${entry.id} on cancel`);
         }
@@ -427,4 +515,83 @@ export class DocumentsService {
       return reversal.id;
     });
   }
+
+  /**
+   * Savdoni bekor qilishda mijoz yozuvini qaytaradi (FR-SAV-13):
+   *  - ishlatilgan avans (ADVANCE −) → avansga qaytadi (+);
+   *  - savdo qarzi (DEBT +) → qarz kamayadi; qarzning bir qismi allaqachon to'langan bo'lsa
+   *    (balans qarzi kichik), ortig'i avansga o'tadi (mijoz puli yo'qolmaydi).
+   */
+  private async reverseCustomerEntry(
+    tx: Tx,
+    companyId: string,
+    reversalId: string,
+    entry: {
+      customerId: string | null;
+      kind: LedgerKind;
+      currency: Currency;
+      amount: Prisma.Decimal;
+    },
+  ): Promise<void> {
+    const customerId = entry.customerId;
+    if (!customerId) return;
+    const balance = await this.lockCustomerBalance(tx, companyId, customerId, entry.currency);
+    if (entry.kind === LedgerKind.ADVANCE || entry.amount.lte(0)) {
+      await this.addCustomerLedger(
+        tx,
+        companyId,
+        reversalId,
+        customerId,
+        entry.kind,
+        entry.currency,
+        entry.amount.negated(),
+      );
+      return;
+    }
+    const debtBack = Prisma.Decimal.min(entry.amount, balance.debt);
+    await this.addCustomerLedger(
+      tx,
+      companyId,
+      reversalId,
+      customerId,
+      LedgerKind.DEBT,
+      entry.currency,
+      debtBack.negated(),
+    );
+    const toAdvance = entry.amount.sub(debtBack);
+    await this.addCustomerLedger(
+      tx,
+      companyId,
+      reversalId,
+      customerId,
+      LedgerKind.ADVANCE,
+      entry.currency,
+      toAdvance,
+    );
+  }
+}
+
+/**
+ * Postgres deadlock (40P01) yoki yozish ziddiyatida (Prisma P2034) tranzaksiyani qayta
+ * bajaradi (3 marta). Turli tartibda qulf oladigan parallel hujjatlar uchun zaxira.
+ */
+export async function withDeadlockRetry<T>(run: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await run();
+    } catch (err) {
+      if (i >= attempts || !isRetryableTxError(err)) throw err;
+      await new Promise((r) => setTimeout(r, 20 * i + Math.floor(Math.random() * 30)));
+    }
+  }
+}
+
+function isRetryableTxError(err: unknown): boolean {
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === 'P2034') return true;
+    const meta = err.meta as { code?: unknown } | undefined;
+    if (meta && (meta.code === '40P01' || meta.code === '40001')) return true;
+  }
+  const message = err instanceof Error ? err.message : '';
+  return /deadlock detected|could not serialize access/i.test(message);
 }

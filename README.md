@@ -8,11 +8,11 @@ Ko'p kompaniyali (multi-tenant) backend, veb va mobil ilovalar.
 
 ```
 apps/
-  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–2)
+  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–3)
   web/      Next.js (ADR-002) — hali boshlanmagan
   mobile/   Flutter + Riverpod (ADR-001, ADR-008) — hali boshlanmagan
 packages/   umumiy turlar (keyin openapi.yaml dan generatsiya qilinadi)
-docs/       sprint hujjatlari (docs/sprint-1.md, docs/sprint-2.md)
+docs/       sprint hujjatlari (docs/sprint-1.md, docs/sprint-2.md, docs/sprint-3.md)
 ```
 
 `apps/api/prisma/schema.prisma` — ma'lumotlar bazasining yagona manbai (ADR-004).
@@ -67,9 +67,10 @@ CI: `.github/workflows/ci.yml` (Node 22, Postgres 16, migrate deploy, lint, buil
   bazadan yuklanadi, shuning uchun rol o'zgarishi va foydalanuvchini o'chirish darhol kuchga kiradi.
 - Multi-tenant (ADR-005): har so'rov chaqiruvchining `companyId` si bo'yicha filtrlanadi;
   boshqa kompaniya yozuvi — 404.
-- Hujjat yaratuvchi har `POST` (kirim, ko'chirish, qadoq ochish, brak, xarajat, bekor qilish)
-  `Idempotency-Key` sarlavhasini talab qiladi (yo'q bo'lsa 400); bir xil kalit + foydalanuvchi →
-  birinchi hujjat qaytadi (201), ikkinchisi yaratilmaydi.
+- Hujjat yaratuvchi har `POST` (savdo, kirim, ko'chirish, qadoq ochish, brak, xarajat, bekor qilish)
+  `Idempotency-Key` sarlavhasini talab qiladi (yo'q bo'lsa 400). Kalit bazada saqlanadi
+  (`IdempotencyRecord`, 24 soat) va foydalanuvchi + endpoint doirasida: bir xil kalit va tana →
+  birinchi javob qaytadi (201), ikkinchi hujjat yaratilmaydi; boshqa tana → 409 `IDEMPOTENCY_KEY_REUSED`.
 - Sana: server UTC'da, biznes kuni (kurs sanasi, hujjat yili, `from`/`to` filtrlari) — Asia/Tashkent.
 
 ## Sprint 1 holati
@@ -120,12 +121,12 @@ alohida ketma-ketlik (`DocumentSequence`, tranzaksiya ichida atomar).
 | BR | Brak / yo'qotish (WRITE_OFF) |
 | XR | Xarajat (EXPENSE) |
 | BK | Bekor qilish (REVERSAL) |
+| SV | Savdo (SALE, Sprint 3) |
 
 ### Egasi qarori kerak
 
-1. **Idempotency kalitlari uchun doimiy jadval.** Sxemada jadval yo'q, hozir `IdempotencyStore`
-   xotirada (24 soat, bitta instans; qayta ishga tushganda yo'qoladi). Taklif: `IdempotencyKey`
-   jadvali (`companyId`, `userId`, `key`, `documentId`, `createdAt`).
+1. **Idempotency kalitlari uchun doimiy jadval** — Sprint 3 da `IdempotencyRecord` jadvali bilan qilindi
+   (standart tanlov, `docs/sprint-3.md`).
 2. **`PurchaseLineInput.size`** — dona tovar o'lchami uchun spetsifikatsiyaga qo'shildi (ixtiyoriy).
 3. **Ombor → do'kon, dona (PIECE) tovar.** FR-OMB-10 "faqat to'liq qadoq" qoidasi qadoqli tovarga
    qo'llandi; qadog'i yo'q dona tovar PIECE qatori bilan ko'chiriladi. Tasdiqlang.
@@ -137,3 +138,23 @@ alohida ketma-ketlik (`DocumentSequence`, tranzaksiya ichida atomar).
 
 Bajarilmadi (keyingi sprintlar): yetkazib beruvchi to'lovlari va hisob-kitob varag'i (Sprint 4),
 yarim qadoq (HALF_PACK), boshlang'ich qoldiq importi, yetkazib beruvchiga qaytarish.
+
+## Sprint 3 holati — savdo, mijozlar, doimiy Idempotency-Key
+
+Batafsil: [docs/sprint-3.md](docs/sprint-3.md).
+
+Bajarildi:
+
+- Savdo (`/sales`, `/sales/preview`): ulgurji/chakana, to'liq qadoq, yarim qadoq (avtomatik ochish), juft
+  (ochiq qadoqlardan FIFO, qadoq ochish faqat tasdiq bilan), dona tovar; UZS/USD (CBU kursi bilan
+  o'tkazish); qator va savdo chegirmasi (`discount.give`); tannarxdan past ogohlantirish; bir nechta
+  to'lov usuli; avans avtomatik ishlatiladi, qoldiq — mijoz qarzi; FIFO tannarx va foyda; parallel
+  savdoda ortiqcha sotish yo'q; bekor qilish (qoldiq, to'lov, qarz, avans teskari); chek ma'lumoti.
+- Mijozlar (minimal): ro'yxat va qidiruv, kartochka (qarz/avans), yaratish, tahrirlash, telefon takrori.
+- Doimiy `Idempotency-Key` jadvali (yangi additiv migratsiya), endpoint doirasida, hujjat bilan bitta
+  tranzaksiyada.
+
+Standart tanlovlar (egasi o'zgartirishi mumkin) va chetlanishlar — `docs/sprint-3.md` da.
+
+Bajarilmadi (keyingi sprintlar): mijoz to'lovlari, hisob-kitob varag'i, qaytarish (Sprint 4), chek PDF va
+chop etish (Sprint 5), boshqa valyutadagi to'lov.

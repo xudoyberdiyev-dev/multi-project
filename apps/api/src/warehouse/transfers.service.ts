@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Currency, DocumentType, LineMode, LocationType, Prisma } from '@prisma/client';
 import { AuthUser } from '../common/auth/auth-user';
+import { IdempotencyRequest } from '../common/idempotency/idempotency-key.decorator';
 import { validationError } from '../common/errors/api-errors';
 import { BusinessError } from '../common/errors/business-error';
 import { uuidv7 } from '../common/ids/uuid7';
@@ -32,8 +33,8 @@ export class TransfersService {
     private readonly stock: StockService,
   ) {}
 
-  create(user: AuthUser, input: TransferInput, key: string): Promise<DocumentView> {
-    return this.documents.post(user, key, (tx) => this.post(tx, user, input));
+  create(user: AuthUser, input: TransferInput, idem: IdempotencyRequest): Promise<DocumentView> {
+    return this.documents.post(user, idem, (tx) => this.post(tx, user, input));
   }
 
   private async post(tx: Tx, user: AuthUser, input: TransferInput): Promise<string> {

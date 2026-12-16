@@ -9,12 +9,14 @@ import { AuthGuard } from './common/auth/auth.guard';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { APP_CONFIG, AppConfig } from './config/app-config';
 import { ConfigModule } from './config/config.module';
+import { CustomersModule } from './customers/customers.module';
 import { DocumentsModule } from './documents/documents.module';
 import { ExchangeRatesModule } from './exchange-rates/exchange-rates.module';
 import { HealthController } from './health/health.controller';
 import { LocationsModule } from './locations/locations.module';
 import { MeModule } from './me/me.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { SalesModule } from './sales/sales.module';
 import { StockModule } from './stock/stock.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { WarehouseModule } from './warehouse/warehouse.module';
@@ -44,6 +46,8 @@ import { WarehouseModule } from './warehouse/warehouse.module';
     StockModule,
     DocumentsModule,
     WarehouseModule,
+    CustomersModule,
+    SalesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }],

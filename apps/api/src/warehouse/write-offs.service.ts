@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Currency, DocumentType, Prisma } from '@prisma/client';
 import { AuthUser } from '../common/auth/auth-user';
+import { IdempotencyRequest } from '../common/idempotency/idempotency-key.decorator';
 import { validationError } from '../common/errors/api-errors';
 import { uuidv7 } from '../common/ids/uuid7';
 import { dec } from '../common/money/convert';
@@ -30,8 +31,8 @@ export class WriteOffsService {
     private readonly stock: StockService,
   ) {}
 
-  create(user: AuthUser, input: WriteOffInput, key: string): Promise<DocumentView> {
-    return this.documents.post(user, key, (tx) => this.post(tx, user, input));
+  create(user: AuthUser, input: WriteOffInput, idem: IdempotencyRequest): Promise<DocumentView> {
+    return this.documents.post(user, idem, (tx) => this.post(tx, user, input));
   }
 
   private async post(tx: Tx, user: AuthUser, input: WriteOffInput): Promise<string> {

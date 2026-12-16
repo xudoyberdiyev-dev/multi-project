@@ -381,6 +381,134 @@ export class StockService {
     return { ok: true, available, takes };
   }
 
+  /**
+   * Juft sotuvi uchun qadoq ochish (FR-OMB-06): `size` o'lchami bor partiyalarning to'liq
+   * qadoqlarini FIFO bo'yicha qulflab, `pairsNeeded` juftni qoplash uchun kerakli sonini oladi.
+   * Qoplab bo'lmasa — hech narsa yozilmaydi (`ok: false`, `available` — qoplanadigan juftlar).
+   * `apply = false` — faqat qulflab hisoblaydi (nechta qadoq kerak), hech narsa yozmaydi.
+   * Olingan qadoqlarni ochish — chaqiruvchining ishi (`openPackFromBatch`).
+   */
+  async takeFullPacksForSize(
+    tx: Tx,
+    ref: MovementRef,
+    size: string,
+    pairsNeeded: number,
+    apply = true,
+  ): Promise<TakeResult<FullPackTake>> {
+    assertPositive(pairsNeeded);
+    const rows = await tx.$queryRaw<
+      {
+        batchId: string;
+        quantity: number;
+        perPack: number;
+        currency: Currency;
+        packCost: Prisma.Decimal | null;
+        unitCost: Prisma.Decimal;
+        unitsPerPack: number | null;
+      }[]
+    >`
+      SELECT sfp."batchId", sfp.quantity, bpi.quantity AS "perPack", b.currency::text AS currency,
+             b."packCost", b."unitCost", b."unitsPerPack"
+      FROM "StockFullPack" sfp
+      JOIN "Batch" b ON b.id = sfp."batchId"
+      JOIN "BatchPackItem" bpi ON bpi."batchId" = b.id AND bpi.size = ${size}
+      WHERE sfp."companyId" = ${ref.companyId}::uuid AND sfp."locationId" = ${ref.locationId}::uuid
+        AND b."productId" = ${ref.productId}::uuid AND sfp.quantity > 0 AND bpi.quantity > 0
+      ORDER BY b."receivedAt" ASC, b.id ASC
+      FOR UPDATE OF sfp`;
+    const available = rows.reduce((s, r) => s + r.quantity * r.perPack, 0);
+    if (available < pairsNeeded) return { ok: false, available, takes: [] };
+
+    const takes: FullPackTake[] = [];
+    let left = pairsNeeded;
+    for (const r of rows) {
+      if (left <= 0) break;
+      const n = Math.min(r.quantity, Math.ceil(left / r.perPack));
+      left -= n * r.perPack;
+      takes.push({
+        batchId: r.batchId,
+        quantity: n,
+        currency: r.currency,
+        packCost: r.packCost ?? new Prisma.Decimal(0),
+        unitCost: r.unitCost,
+        unitsPerPack: r.unitsPerPack ?? 0,
+      });
+    }
+    if (!apply) return { ok: true, available, takes };
+    for (const t of takes) {
+      await tx.stockFullPack.update({
+        where: { locationId_batchId: { locationId: ref.locationId, batchId: t.batchId } },
+        data: { quantity: { decrement: t.quantity } },
+      });
+    }
+    await this.writeMovements(
+      tx,
+      takes.map((t) => ({
+        ...ref,
+        batchId: t.batchId,
+        form: StockForm.FULL_PACK,
+        size: '',
+        quantity: -t.quantity,
+        unitCost: t.packCost,
+      })),
+    );
+    return { ok: true, available, takes };
+  }
+
+  /**
+   * Aniq bitta ochiq qadoqdan juftlar oladi (yarim qadoq: xaridor tanlagan juftlar aynan
+   * ochilgan qadoqdan chiqadi, FR-SAV-04). Qolgan juftlar shu qadoqda qoladi.
+   */
+  async takeUnitsFromPack(
+    tx: Tx,
+    ref: MovementRef,
+    openPackId: string,
+    size: string,
+    quantity: number,
+  ): Promise<TakeResult<UnitTake>> {
+    assertPositive(quantity);
+    const rows = await tx.$queryRaw<
+      { batchId: string; quantity: number; currency: Currency; unitCost: Prisma.Decimal }[]
+    >`
+      SELECT op."batchId", opi.quantity, b.currency::text AS currency, b."unitCost"
+      FROM "OpenPackItem" opi
+      JOIN "OpenPack" op ON op.id = opi."openPackId"
+      JOIN "Batch" b ON b.id = op."batchId"
+      WHERE op.id = ${openPackId}::uuid AND op."companyId" = ${ref.companyId}::uuid
+        AND op."locationId" = ${ref.locationId}::uuid AND op.status = 'OPEN'::"OpenPackStatus"
+        AND opi.size = ${size}
+      FOR UPDATE OF op, opi`;
+    const r = rows[0];
+    const available = r?.quantity ?? 0;
+    if (!r || available < quantity) return { ok: false, available, takes: [] };
+
+    await tx.openPackItem.update({
+      where: { openPackId_size: { openPackId, size } },
+      data: { quantity: { decrement: quantity } },
+    });
+    await this.markEmptyIfDrained(tx, openPackId);
+    const take: UnitTake = {
+      openPackId,
+      batchId: r.batchId,
+      size,
+      quantity,
+      currency: r.currency,
+      unitCost: r.unitCost,
+    };
+    await this.writeMovements(tx, [
+      {
+        ...ref,
+        batchId: take.batchId,
+        openPackId,
+        form: StockForm.OPEN_PACK_UNIT,
+        size,
+        quantity: -quantity,
+        unitCost: take.unitCost,
+      },
+    ]);
+    return { ok: true, available, takes: [take] };
+  }
+
   /** Dona tovarni FIFO (partiya receivedAt) oladi. */
   async takePieces(
     tx: Tx,

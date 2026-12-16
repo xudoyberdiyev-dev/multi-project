@@ -1,7 +1,10 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { AuthUser } from '../common/auth/auth-user';
 import { CurrentUser, RequirePermission } from '../common/auth/decorators';
-import { IdempotencyKey } from '../common/idempotency/idempotency-key.decorator';
+import {
+  IdempotencyKey,
+  IdempotencyRequest,
+} from '../common/idempotency/idempotency-key.decorator';
 import { DocumentView } from '../documents/document.mapper';
 import { ExpensesService } from './expenses.service';
 import { PackOpeningsService } from './pack-openings.service';
@@ -27,9 +30,9 @@ export class PurchasesController {
   create(
     @CurrentUser() user: AuthUser,
     @Body() body: PurchaseInput,
-    @IdempotencyKey() key: string,
+    @IdempotencyKey() idem: IdempotencyRequest,
   ): Promise<DocumentView> {
-    return this.purchases.create(user, body, key);
+    return this.purchases.create(user, body, idem);
   }
 }
 
@@ -42,9 +45,9 @@ export class PackOpeningsController {
   create(
     @CurrentUser() user: AuthUser,
     @Body() body: PackOpeningInput,
-    @IdempotencyKey() key: string,
+    @IdempotencyKey() idem: IdempotencyRequest,
   ): Promise<DocumentView> {
-    return this.packOpenings.create(user, body, key);
+    return this.packOpenings.create(user, body, idem);
   }
 }
 
@@ -57,9 +60,9 @@ export class TransfersController {
   create(
     @CurrentUser() user: AuthUser,
     @Body() body: TransferInput,
-    @IdempotencyKey() key: string,
+    @IdempotencyKey() idem: IdempotencyRequest,
   ): Promise<DocumentView> {
-    return this.transfers.create(user, body, key);
+    return this.transfers.create(user, body, idem);
   }
 }
 
@@ -72,9 +75,9 @@ export class WriteOffsController {
   create(
     @CurrentUser() user: AuthUser,
     @Body() body: WriteOffInput,
-    @IdempotencyKey() key: string,
+    @IdempotencyKey() idem: IdempotencyRequest,
   ): Promise<DocumentView> {
-    return this.writeOffs.create(user, body, key);
+    return this.writeOffs.create(user, body, idem);
   }
 }
 
@@ -87,8 +90,8 @@ export class ExpensesController {
   create(
     @CurrentUser() user: AuthUser,
     @Body() body: ExpenseInput,
-    @IdempotencyKey() key: string,
+    @IdempotencyKey() idem: IdempotencyRequest,
   ): Promise<DocumentView> {
-    return this.expenses.create(user, body, key);
+    return this.expenses.create(user, body, idem);
   }
 }

@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { AuthUser } from '../common/auth/auth-user';
 import { CurrentUser, RequirePermission } from '../common/auth/decorators';
-import { Page } from '../common/pagination/cursor';
+import { Page, PageQuery } from '../common/pagination/cursor';
+import { CounterpartyLedgerEntry, TimelineItem } from '../documents/counterparty.queries';
 import { IdParamPipe } from '../common/validation/id-param.pipe';
 import { SupplierInput, SupplierListQuery, SupplierPatch } from './supplier.dto';
-import { Supplier, SupplierDetail, SuppliersService } from './suppliers.service';
+import { Supplier, SupplierCard, SupplierDetail, SuppliersService } from './suppliers.service';
 
 @Controller('suppliers')
 export class SuppliersController {
@@ -24,11 +25,28 @@ export class SuppliersController {
 
   @Get(':id')
   @RequirePermission('supplier.view')
-  get(
+  get(@CurrentUser() user: AuthUser, @Param('id', IdParamPipe) id: string): Promise<SupplierCard> {
+    return this.suppliers.card(user, id);
+  }
+
+  @Get(':id/ledger')
+  @RequirePermission('supplier.view')
+  ledger(
     @CurrentUser() user: AuthUser,
     @Param('id', IdParamPipe) id: string,
-  ): Promise<SupplierDetail> {
-    return this.suppliers.get(user, id);
+    @Query() query: PageQuery,
+  ): Promise<Page<CounterpartyLedgerEntry>> {
+    return this.suppliers.ledger(user, id, query);
+  }
+
+  @Get(':id/timeline')
+  @RequirePermission('supplier.view')
+  timeline(
+    @CurrentUser() user: AuthUser,
+    @Param('id', IdParamPipe) id: string,
+    @Query() query: PageQuery,
+  ): Promise<Page<TimelineItem>> {
+    return this.suppliers.timeline(user, id, query);
   }
 
   @Patch(':id')

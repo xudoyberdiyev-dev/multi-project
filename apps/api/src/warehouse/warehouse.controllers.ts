@@ -8,12 +8,14 @@ import {
 import { DocumentView } from '../documents/document.mapper';
 import { ExpensesService } from './expenses.service';
 import { PackOpeningsService } from './pack-openings.service';
+import { PurchaseReturnsService } from './purchase-returns.service';
 import { PurchasesService } from './purchases.service';
 import { TransfersService } from './transfers.service';
 import {
   ExpenseInput,
   PackOpeningInput,
   PurchaseInput,
+  PurchaseReturnInput,
   TransferInput,
   WriteOffInput,
 } from './warehouse.dto';
@@ -33,6 +35,21 @@ export class PurchasesController {
     @IdempotencyKey() idem: IdempotencyRequest,
   ): Promise<DocumentView> {
     return this.purchases.create(user, body, idem);
+  }
+}
+
+@Controller('purchase-returns')
+export class PurchaseReturnsController {
+  constructor(private readonly returns: PurchaseReturnsService) {}
+
+  @Post()
+  @RequirePermission('purchase.return')
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() body: PurchaseReturnInput,
+    @IdempotencyKey() idem: IdempotencyRequest,
+  ): Promise<DocumentView> {
+    return this.returns.create(user, body, idem);
   }
 }
 

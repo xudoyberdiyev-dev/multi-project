@@ -1,11 +1,24 @@
 import { Injectable } from '@nestjs/common';
-import { Currency, Prisma } from '@prisma/client';
+import { Currency, DocumentType, Prisma } from '@prisma/client';
 import { AuditService } from '../common/audit/audit.service';
 import { AuthUser } from '../common/auth/auth-user';
 import { notFound } from '../common/errors/api-errors';
 import { BusinessError } from '../common/errors/business-error';
 import { formatMoney } from '../common/money/money';
-import { DEFAULT_LIMIT, decodeCursor, encodeCursor, Page } from '../common/pagination/cursor';
+import {
+  DEFAULT_LIMIT,
+  decodeCursor,
+  encodeCursor,
+  Page,
+  PageQuery,
+} from '../common/pagination/cursor';
+import {
+  CounterpartyLedgerEntry,
+  ledgerPage,
+  postedTotals,
+  TimelineItem,
+  timelinePage,
+} from '../documents/counterparty.queries';
 import { PrismaService } from '../prisma/prisma.service';
 import { SupplierInput, SupplierListQuery, SupplierPatch } from './supplier.dto';
 
@@ -28,6 +41,21 @@ export interface SupplierBalance {
 
 export interface SupplierDetail extends Supplier {
   balances: SupplierBalance[];
+}
+
+/** Jami ko'rsatkichlar valyuta bo'yicha (FR-XAR-11). */
+export interface SupplierTotals {
+  currency: Currency;
+  /** Sof kirim: kirimlar − qaytarishlar. */
+  purchasesTotal: string;
+  returnsTotal: string;
+  /** Yetkazib beruvchiga to'lovlar (to'lov hujjatlari, qarz valyutasida). */
+  paymentsTotal: string;
+}
+
+/** GET /suppliers/{id}: kartochka. */
+export interface SupplierCard extends SupplierDetail {
+  totals: SupplierTotals[];
 }
 
 type SupplierRow = Prisma.SupplierGetPayload<object>;
@@ -84,6 +112,47 @@ export class SuppliersService {
       ...toSupplier(row),
       balances: row.balances.map((b) => ({ currency: b.currency, debt: formatMoney(b.debt) })),
     };
+  }
+
+  /** Kartochka (FR-XAR-11): har valyutada qarzimiz va jami kirim, qaytarish, to'lov. */
+  async card(user: AuthUser, id: string): Promise<SupplierCard> {
+    const detail = await this.get(user, id);
+    const rows = await postedTotals(this.prisma, user.companyId, { supplierId: id }, [
+      DocumentType.PURCHASE,
+      DocumentType.PURCHASE_RETURN,
+      DocumentType.SUPPLIER_PAYMENT,
+    ]);
+    const zero = new Prisma.Decimal(0);
+    const currencies = [...new Set(rows.map((r) => r.currency))].sort();
+    const totals = currencies.map((currency) => {
+      const of = (type: DocumentType) =>
+        rows.find((r) => r.currency === currency && r.type === type)?.total ?? zero;
+      return {
+        currency,
+        purchasesTotal: formatMoney(
+          of(DocumentType.PURCHASE).sub(of(DocumentType.PURCHASE_RETURN)),
+        ),
+        returnsTotal: formatMoney(of(DocumentType.PURCHASE_RETURN)),
+        paymentsTotal: formatMoney(of(DocumentType.SUPPLIER_PAYMENT)),
+      };
+    });
+    return { ...detail, totals };
+  }
+
+  /** Qarz tarixi (CounterpartyLedger), eng yangisi birinchi. */
+  async ledger(
+    user: AuthUser,
+    id: string,
+    query: PageQuery,
+  ): Promise<Page<CounterpartyLedgerEntry>> {
+    await this.get(user, id);
+    return ledgerPage(this.prisma, user.companyId, { supplierId: id }, query);
+  }
+
+  /** Bitta lenta: kirim, to'lov, qaytarish, bekor qilish (FR-XAR-11). */
+  async timeline(user: AuthUser, id: string, query: PageQuery): Promise<Page<TimelineItem>> {
+    await this.get(user, id);
+    return timelinePage(this.prisma, user.companyId, { supplierId: id }, query);
   }
 
   async create(user: AuthUser, input: SupplierInput): Promise<SupplierDetail> {

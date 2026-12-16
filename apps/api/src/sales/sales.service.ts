@@ -11,7 +11,7 @@ import {
   SaleKind,
 } from '@prisma/client';
 import { AuthUser } from '../common/auth/auth-user';
-import { notFound, validationError } from '../common/errors/api-errors';
+import { ApiError, notFound, validationError } from '../common/errors/api-errors';
 import { BusinessError } from '../common/errors/business-error';
 import { IdempotencyRequest } from '../common/idempotency/idempotency-key.decorator';
 import { uuidv7 } from '../common/ids/uuid7';
@@ -330,37 +330,7 @@ export class SalesService {
       openings: [],
       blockedOpenings: [],
     };
-    // Qulflar barqaror tartibda olinadi (tovar, o'lcham) — parallel savdolarda deadlock kamayadi.
-    const order = [...priced].sort(
-      (a, b) =>
-        a.product.id.localeCompare(b.product.id) ||
-        a.size.localeCompare(b.size) ||
-        a.index - b.index,
-    );
-    const outcomes: LineOutcome[] = [];
-    for (const line of order) outcomes.push(await this.postLine(ctx, line));
-    outcomes.sort((a, b) => a.lineIndex - b.lineIndex);
-
-    if (!dryRun) {
-      if (ctx.shortages.length) {
-        throw new BusinessError(
-          'STOCK_INSUFFICIENT',
-          'Not enough stock for one or more lines',
-          sortShortages(ctx.shortages).map((s) => ({ ...s })),
-        );
-      }
-      if (ctx.blockedOpenings.length) {
-        const forbidden = !canOpen;
-        throw new BusinessError(
-          forbidden ? 'PACK_OPEN_FORBIDDEN' : 'PACK_OPEN_REQUIRED',
-          forbidden
-            ? 'Selling these pairs requires opening packs, but you are not allowed to open packs'
-            : 'Selling these pairs requires opening packs; resend with allowPackOpening: true',
-          ctx.blockedOpenings.map((o) => ({ ...o })),
-        );
-      }
-    }
-    await this.finishOpenDoc(ctx);
+    const outcomes = await this.runLines(ctx, priced);
 
     // 8. Tannarx va tannarxdan past qatorlar (FR-SAV-08, -11).
     const costTotal = sum(outcomes.map((o) => o.cost ?? dec(0)));
@@ -420,6 +390,136 @@ export class SalesService {
     };
   }
 
+  /**
+   * Narxlangan qatorlarni hujjatga yozadi va qoldiqdan chiqaradi (savdo va almashtirish uchun
+   * umumiy). Qulflar barqaror tartibda (tovar, o'lcham) — parallel hujjatlarda deadlock kamayadi.
+   * `dryRun` bo'lmasa yetishmovchilik va tasdiqlanmagan qadoq ochish — 409.
+   */
+  private async runLines(ctx: StockContext, priced: PricedLine[]): Promise<LineOutcome[]> {
+    const canOpen = ctx.canOpen;
+    const dryRun = ctx.dryRun;
+    const order = [...priced].sort(
+      (a, b) =>
+        a.product.id.localeCompare(b.product.id) ||
+        a.size.localeCompare(b.size) ||
+        a.index - b.index,
+    );
+    const outcomes: LineOutcome[] = [];
+    for (const line of order) outcomes.push(await this.postLine(ctx, line));
+    outcomes.sort((a, b) => a.lineIndex - b.lineIndex);
+
+    if (!dryRun) {
+      if (ctx.shortages.length) {
+        throw new BusinessError(
+          'STOCK_INSUFFICIENT',
+          'Not enough stock for one or more lines',
+          sortShortages(ctx.shortages).map((s) => ({ ...s })),
+        );
+      }
+      if (ctx.blockedOpenings.length) {
+        const forbidden = !canOpen;
+        throw new BusinessError(
+          forbidden ? 'PACK_OPEN_FORBIDDEN' : 'PACK_OPEN_REQUIRED',
+          forbidden
+            ? 'Selling these pairs requires opening packs, but you are not allowed to open packs'
+            : 'Selling these pairs requires opening packs; resend with allowPackOpening: true',
+          ctx.blockedOpenings.map((o) => ({ ...o })),
+        );
+      }
+    }
+    await this.finishOpenDoc(ctx);
+
+    return outcomes;
+  }
+
+  /**
+   * Almashtirishda (EXCHANGE, FR-QAY-04) beriladigan tovar: savdo qoidalari bilan narxlanadi
+   * (asl savdo turi va valyutasi, bugungi kurs) va FIFO chiqariladi (qadoq ochish — savdodagi kabi).
+   * Chegirma berilmaydi. Qaytaradi: katalog narxidagi jami (`gross`) va tannarx.
+   */
+  async postExchangeGoods(
+    tx: Tx,
+    user: AuthUser,
+    params: {
+      documentId: string;
+      locationId: string;
+      saleKind: SaleKind;
+      currency: Currency;
+      rate: D;
+      now: Date;
+      lines: SaleLineInput[];
+      allowPackOpening: boolean;
+      /** Narxlangandan keyin, qoldiqqa tegishdan oldin (narx tengligi tekshiruvi). */
+      checkGross?: (gross: D) => void;
+    },
+  ): Promise<{ gross: D; costTotal: D }> {
+    const products = await loadProducts(
+      tx,
+      user.companyId,
+      params.lines.map((l) => l.productId),
+    );
+    const priced = params.lines.map((line, i) => {
+      if (line.discount !== undefined && !dec(line.discount).isZero()) {
+        throw validationError(`newLines.${i}.discount`, 'discounts are not used in an exchange');
+      }
+      return this.priceLine(
+        line,
+        i,
+        requireProduct(products, line.productId, `newLines.${i}.productId`),
+        params,
+        params.rate,
+        'newLines',
+      );
+    });
+    const gross = sum(priced.map((l) => l.gross));
+    params.checkGross?.(gross);
+    const ctx: StockContext = {
+      tx,
+      user,
+      saleId: params.documentId,
+      locationId: params.locationId,
+      currency: params.currency,
+      rate: params.rate,
+      now: params.now,
+      dryRun: false,
+      canOpen: user.permissions.has('pack.open'),
+      allowOpening: params.allowPackOpening,
+      openDoc: null,
+      openCost: new Map(),
+      shortages: [],
+      openings: [],
+      blockedOpenings: [],
+    };
+    const outcomes = await this.runLines(ctx, priced);
+    return {
+      gross,
+      costTotal: sum(outcomes.map((o) => o.cost ?? dec(0))),
+    };
+  }
+
+  /**
+   * Tovarning hozirgi katalog qiymati (savdo qoidalari bo'yicha): `quantity` qadoq, juft yoki dona.
+   * Narx yo'q yoki tovar faol emas — null.
+   */
+  catalogValue(
+    product: ProductForDoc,
+    params: { saleKind: SaleKind; currency: Currency; rate: D },
+    mode: LineMode,
+    size: string,
+    quantity: number,
+  ): D | null {
+    const line: SaleLineInput =
+      mode === LineMode.FULL_PACK
+        ? { productId: product.id, mode, quantity }
+        : { productId: product.id, mode, size, quantity };
+    try {
+      return this.priceLine(line, 0, product, params, params.rate).gross;
+    } catch (err) {
+      if (err instanceof BusinessError || err instanceof ApiError) return null;
+      throw err;
+    }
+  }
+
   /** FR-SAV-01: ulgurji — ombor, chakana — do'kon (faol, nomi bo'yicha birinchisi). */
   private async defaultLocation(tx: Tx, companyId: string, kind: SaleKind) {
     const type = kind === SaleKind.WHOLESALE ? LocationType.WAREHOUSE : LocationType.STORE;
@@ -450,10 +550,11 @@ export class SalesService {
     line: SaleLineInput,
     i: number,
     product: ProductForDoc,
-    input: SaleInput,
+    input: Pick<SaleInput, 'saleKind' | 'currency'>,
     rate: D,
+    field = 'lines',
   ): PricedLine {
-    const f = `lines.${i}`;
+    const f = `${field}.${i}`;
     if (!product.isActive) throw validationError(`${f}.productId`, 'product is not active');
     const wholesale = input.saleKind === SaleKind.WHOLESALE;
     const priceRequired = () =>

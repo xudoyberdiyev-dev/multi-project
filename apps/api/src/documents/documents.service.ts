@@ -30,6 +30,7 @@ import {
   toDocumentView,
 } from './document.mapper';
 import { DocumentListQuery } from './documents.dto';
+import { LedgerService } from './ledger.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -42,9 +43,16 @@ export const DOCUMENT_PREFIXES: Partial<Record<DocumentType, string>> = {
   WRITE_OFF: 'BR',
   EXPENSE: 'XR',
   REVERSAL: 'BK',
+  // Sprint 4
+  SALE_RETURN: 'QT',
+  EXCHANGE: 'AL',
+  CUSTOMER_PAYMENT: 'MT',
+  DEBT_ADJUSTMENT: 'QZ',
+  SUPPLIER_PAYMENT: 'YT',
+  PURCHASE_RETURN: 'YQ',
 };
 
-/** Hozircha bekor qilinadigan turlar (Sprint 2 da yaratiladiganlar). */
+/** Bekor qilinadigan turlar (OPENING_BALANCE — import bilan, Sprint 5). */
 const CANCELLABLE: ReadonlySet<DocumentType> = new Set<DocumentType>([
   DocumentType.PURCHASE,
   DocumentType.PACK_OPEN,
@@ -52,6 +60,12 @@ const CANCELLABLE: ReadonlySet<DocumentType> = new Set<DocumentType>([
   DocumentType.WRITE_OFF,
   DocumentType.EXPENSE,
   DocumentType.SALE,
+  DocumentType.SALE_RETURN,
+  DocumentType.EXCHANGE,
+  DocumentType.CUSTOMER_PAYMENT,
+  DocumentType.DEBT_ADJUSTMENT,
+  DocumentType.SUPPLIER_PAYMENT,
+  DocumentType.PURCHASE_RETURN,
 ]);
 
 /** Interaktiv tranzaksiya sozlamalari: qulf kutish uchun yetarli vaqt. */
@@ -98,6 +112,7 @@ export class DocumentsService {
     private readonly rates: ExchangeRateService,
     private readonly audit: AuditService,
     private readonly idempotency: IdempotencyService,
+    private readonly ledger: LedgerService,
   ) {}
 
   /** Hujjat kunidagi USD kursi (yo'q bo'lsa 409 RATE_UNAVAILABLE). */
@@ -380,7 +395,6 @@ export class DocumentsService {
         include: {
           lines: { orderBy: { id: 'asc' } },
           payments: { orderBy: { id: 'asc' } },
-          ledger: { orderBy: { id: 'asc' } },
         },
       });
 
@@ -392,6 +406,7 @@ export class DocumentsService {
       if (!CANCELLABLE.has(original.type)) {
         throw validationError('id', `Cancelling ${original.type} documents is not supported yet`);
       }
+      await this.assertNoDependents(tx, cid, original);
 
       if (original.type === DocumentType.PURCHASE) {
         const batches = await tx.batch.findMany({
@@ -477,22 +492,7 @@ export class DocumentsService {
           })),
         });
       }
-      for (const entry of original.ledger) {
-        if (entry.supplierId && entry.kind === LedgerKind.DEBT) {
-          await this.addSupplierDebt(
-            tx,
-            cid,
-            reversal.id,
-            entry.supplierId,
-            entry.currency,
-            neg(entry.amount),
-          );
-        } else if (entry.customerId) {
-          await this.reverseCustomerEntry(tx, cid, reversal.id, entry);
-        } else {
-          throw new Error(`Unsupported ledger entry ${entry.id} on cancel`);
-        }
-      }
+      await this.ledger.reverseDocument(tx, cid, id, reversal.id);
 
       await tx.document.update({ where: { id }, data: { status: DocumentStatus.CANCELLED } });
       await this.audit.log(
@@ -517,57 +517,55 @@ export class DocumentsService {
   }
 
   /**
-   * Savdoni bekor qilishda mijoz yozuvini qaytaradi (FR-SAV-13):
-   *  - ishlatilgan avans (ADVANCE −) → avansga qaytadi (+);
-   *  - savdo qarzi (DEBT +) → qarz kamayadi; qarzning bir qismi allaqachon to'langan bo'lsa
-   *    (balans qarzi kichik), ortig'i avansga o'tadi (mijoz puli yo'qolmaydi).
+   * Bog'liq hujjatlari bor hujjat bekor qilinmaydi (409 HAS_DEPENDENT_DOCUMENTS):
+   *  - savdo — tasdiqlangan qaytarish yoki almashtirish bo'lsa (aks holda pul ikki marta qaytadi);
+   *  - almashtirish — berilgan tovar keyin qaytarilgan bo'lsa;
+   *  - qaytarish — unga bog'langan brak hujjati tasdiqlangan bo'lsa (FR-QAY-07).
    */
-  private async reverseCustomerEntry(
+  private async assertNoDependents(
     tx: Tx,
     companyId: string,
-    reversalId: string,
-    entry: {
-      customerId: string | null;
-      kind: LedgerKind;
-      currency: Currency;
-      amount: Prisma.Decimal;
-    },
+    original: { id: string; type: DocumentType },
   ): Promise<void> {
-    const customerId = entry.customerId;
-    if (!customerId) return;
-    const balance = await this.lockCustomerBalance(tx, companyId, customerId, entry.currency);
-    if (entry.kind === LedgerKind.ADVANCE || entry.amount.lte(0)) {
-      await this.addCustomerLedger(
-        tx,
-        companyId,
-        reversalId,
-        customerId,
-        entry.kind,
-        entry.currency,
-        entry.amount.negated(),
-      );
-      return;
+    let dependents: { id: string; number: string; type: DocumentType }[] = [];
+    if (original.type === DocumentType.SALE) {
+      dependents = await tx.document.findMany({
+        where: {
+          companyId,
+          relatedDocId: original.id,
+          status: DocumentStatus.POSTED,
+          type: { in: [DocumentType.SALE_RETURN, DocumentType.EXCHANGE] },
+        },
+        select: { id: true, number: true, type: true },
+      });
+    } else if (original.type === DocumentType.EXCHANGE) {
+      dependents = await tx.document.findMany({
+        where: {
+          companyId,
+          status: DocumentStatus.POSTED,
+          type: { in: [DocumentType.SALE_RETURN, DocumentType.EXCHANGE] },
+          lines: { some: { sourceLine: { documentId: original.id } } },
+        },
+        select: { id: true, number: true, type: true },
+      });
+    } else if (original.type === DocumentType.SALE_RETURN) {
+      dependents = await tx.document.findMany({
+        where: {
+          companyId,
+          relatedDocId: original.id,
+          status: DocumentStatus.POSTED,
+          type: DocumentType.WRITE_OFF,
+        },
+        select: { id: true, number: true, type: true },
+      });
     }
-    const debtBack = Prisma.Decimal.min(entry.amount, balance.debt);
-    await this.addCustomerLedger(
-      tx,
-      companyId,
-      reversalId,
-      customerId,
-      LedgerKind.DEBT,
-      entry.currency,
-      debtBack.negated(),
-    );
-    const toAdvance = entry.amount.sub(debtBack);
-    await this.addCustomerLedger(
-      tx,
-      companyId,
-      reversalId,
-      customerId,
-      LedgerKind.ADVANCE,
-      entry.currency,
-      toAdvance,
-    );
+    if (dependents.length) {
+      throw new BusinessError(
+        'HAS_DEPENDENT_DOCUMENTS',
+        'Cancel the dependent documents first',
+        dependents.map((d) => ({ documentId: d.id, number: d.number, type: d.type })),
+      );
+    }
   }
 }
 

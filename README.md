@@ -9,7 +9,7 @@ Ko'p kompaniyali (multi-tenant) backend, veb va mobil ilovalar.
 ```
 apps/
   api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–5)
-  web/      Next.js (ADR-002) — hali boshlanmagan
+  web/      Next.js 15 egasi paneli (ADR-002, docs/web-panel.md)
   mobile/   Flutter + Riverpod (ADR-001, ADR-008) — hali boshlanmagan
 packages/   umumiy turlar (keyin openapi.yaml dan generatsiya qilinadi)
 docs/       sprint hujjatlari (docs/sprint-1.md … docs/sprint-5.md), zaxira (docs/backup.md)

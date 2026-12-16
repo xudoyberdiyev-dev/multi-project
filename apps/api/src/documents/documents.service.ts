@@ -50,9 +50,11 @@ export const DOCUMENT_PREFIXES: Partial<Record<DocumentType, string>> = {
   DEBT_ADJUSTMENT: 'QZ',
   SUPPLIER_PAYMENT: 'YT',
   PURCHASE_RETURN: 'YQ',
+  // Sprint 5
+  OPENING_BALANCE: 'BQ',
 };
 
-/** Bekor qilinadigan turlar (OPENING_BALANCE — import bilan, Sprint 5). */
+/** `POST /documents/{id}/cancel` bilan bekor qilinadigan turlar (OPENING_BALANCE — faqat import rollback). */
 const CANCELLABLE: ReadonlySet<DocumentType> = new Set<DocumentType>([
   DocumentType.PURCHASE,
   DocumentType.PACK_OPEN,
@@ -384,136 +386,148 @@ export class DocumentsService {
     note: string,
     idem: IdempotencyRequest,
   ): Promise<DocumentView> {
-    return this.post(user, idem, async (tx) => {
-      const cid = user.companyId;
-      // Bir vaqtda ikki bekor qilishni oldini olish uchun asl hujjat qulflanadi.
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "Document" WHERE id = ${id}::uuid AND "companyId" = ${cid}::uuid FOR UPDATE`;
-      if (!locked.length) throw notFound('Document not found');
-      const original = await tx.document.findUniqueOrThrow({
-        where: { id },
-        include: {
-          lines: { orderBy: { id: 'asc' } },
-          payments: { orderBy: { id: 'asc' } },
-        },
+    return this.post(user, idem, (tx) => this.cancelInTx(tx, user, id, note));
+  }
+
+  /**
+   * Bekor qilishning o'zi (tranzaksiya ichida) — REVERSAL hujjati id'sini qaytaradi.
+   * `allowOpening` — boshlang'ich qoldiq hujjatini faqat import rollback bekor qiladi (FR-TIZ-09).
+   */
+  async cancelInTx(
+    tx: Tx,
+    user: AuthUser,
+    id: string,
+    note: string,
+    opts: { allowOpening?: boolean } = {},
+  ): Promise<string> {
+    const cid = user.companyId;
+    // Bir vaqtda ikki bekor qilishni oldini olish uchun asl hujjat qulflanadi.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Document" WHERE id = ${id}::uuid AND "companyId" = ${cid}::uuid FOR UPDATE`;
+    if (!locked.length) throw notFound('Document not found');
+    const original = await tx.document.findUniqueOrThrow({
+      where: { id },
+      include: {
+        lines: { orderBy: { id: 'asc' } },
+        payments: { orderBy: { id: 'asc' } },
+      },
+    });
+
+    if (original.type === DocumentType.REVERSAL) {
+      throw new BusinessError('ALREADY_CANCELLED', 'A reversal document cannot be cancelled');
+    }
+    if (original.status === DocumentStatus.CANCELLED) throw new BusinessError('ALREADY_CANCELLED');
+    const openingAllowed = opts.allowOpening && original.type === DocumentType.OPENING_BALANCE;
+    if (!CANCELLABLE.has(original.type) && !openingAllowed) {
+      throw validationError('id', `Cancelling ${original.type} documents is not supported yet`);
+    }
+    await this.assertNoDependents(tx, cid, original);
+
+    if (original.type === DocumentType.PURCHASE || original.type === DocumentType.OPENING_BALANCE) {
+      const batches = await tx.batch.findMany({
+        where: { companyId: cid, sourceLine: { documentId: id } },
+        select: { id: true },
       });
+      const used = await this.stock.hasForeignMovements(
+        tx,
+        cid,
+        batches.map((b) => b.id),
+        id,
+      );
+      if (used) throw new BusinessError('BATCH_HAS_SALES');
+    }
 
-      if (original.type === DocumentType.REVERSAL) {
-        throw new BusinessError('ALREADY_CANCELLED', 'A reversal document cannot be cancelled');
-      }
-      if (original.status === DocumentStatus.CANCELLED)
-        throw new BusinessError('ALREADY_CANCELLED');
-      if (!CANCELLABLE.has(original.type)) {
-        throw validationError('id', `Cancelling ${original.type} documents is not supported yet`);
-      }
-      await this.assertNoDependents(tx, cid, original);
+    const now = new Date();
+    const rate = await this.rateFor(tx, now);
+    const neg = (v: Prisma.Decimal) => v.negated();
+    const reversal = await this.createHeader(tx, user, {
+      type: DocumentType.REVERSAL,
+      documentDate: now,
+      currency: original.currency,
+      rate,
+      locationId: original.locationId,
+      toLocationId: original.toLocationId,
+      supplierId: original.supplierId,
+      customerId: original.customerId,
+      saleKind: original.saleKind,
+      subtotal: neg(original.subtotal),
+      discountTotal: neg(original.discountTotal),
+      total: neg(original.total),
+      costTotal: neg(original.costTotal),
+      expenseKind: original.expenseKind,
+      writeOffReason: original.writeOffReason,
+      note,
+      relatedDocId: original.id,
+      reversalOfId: original.id,
+    });
 
-      if (original.type === DocumentType.PURCHASE) {
-        const batches = await tx.batch.findMany({
-          where: { companyId: cid, sourceLine: { documentId: id } },
-          select: { id: true },
-        });
-        const used = await this.stock.hasForeignMovements(
-          tx,
-          cid,
-          batches.map((b) => b.id),
-          id,
-        );
-        if (used) throw new BusinessError('BATCH_HAS_SALES');
-      }
+    const lineMap = new Map<string, string>();
+    const lineIndex = new Map<string, number>();
+    const reversedLines = original.lines.map((l, i) => {
+      const newId = uuidv7();
+      lineMap.set(l.id, newId);
+      lineIndex.set(l.id, i);
+      return {
+        id: newId,
+        companyId: cid,
+        documentId: reversal.id,
+        productId: l.productId,
+        mode: l.mode,
+        lineGroup: l.lineGroup,
+        size: l.size,
+        quantity: -l.quantity,
+        listPrice: l.listPrice,
+        unitPrice: l.unitPrice,
+        discountAmount: neg(l.discountAmount),
+        amount: neg(l.amount),
+        costAmount: neg(l.costAmount),
+        sourceLineId: l.id,
+        isIncoming: l.isIncoming,
+      };
+    });
+    if (reversedLines.length) await tx.documentLine.createMany({ data: reversedLines });
 
-      const now = new Date();
-      const rate = await this.rateFor(tx, now);
-      const neg = (v: Prisma.Decimal) => v.negated();
-      const reversal = await this.createHeader(tx, user, {
-        type: DocumentType.REVERSAL,
-        documentDate: now,
-        currency: original.currency,
-        rate,
-        locationId: original.locationId,
-        toLocationId: original.toLocationId,
-        supplierId: original.supplierId,
-        customerId: original.customerId,
-        saleKind: original.saleKind,
-        subtotal: neg(original.subtotal),
-        discountTotal: neg(original.discountTotal),
-        total: neg(original.total),
-        costTotal: neg(original.costTotal),
-        expenseKind: original.expenseKind,
-        writeOffReason: original.writeOffReason,
-        note,
-        relatedDocId: original.id,
-        reversalOfId: original.id,
-      });
+    await this.stock.reverseDocumentMovements(tx, {
+      companyId: cid,
+      originalDocumentId: id,
+      reversalDocumentId: reversal.id,
+      lineMap,
+      lineIndex,
+    });
 
-      const lineMap = new Map<string, string>();
-      const lineIndex = new Map<string, number>();
-      const reversedLines = original.lines.map((l, i) => {
-        const newId = uuidv7();
-        lineMap.set(l.id, newId);
-        lineIndex.set(l.id, i);
-        return {
-          id: newId,
+    if (original.payments.length) {
+      await tx.payment.createMany({
+        data: original.payments.map((p) => ({
+          id: uuidv7(),
           companyId: cid,
           documentId: reversal.id,
-          productId: l.productId,
-          mode: l.mode,
-          lineGroup: l.lineGroup,
-          size: l.size,
-          quantity: -l.quantity,
-          listPrice: l.listPrice,
-          unitPrice: l.unitPrice,
-          discountAmount: neg(l.discountAmount),
-          amount: neg(l.amount),
-          costAmount: neg(l.costAmount),
-          sourceLineId: l.id,
-          isIncoming: l.isIncoming,
-        };
+          method: p.method,
+          currency: p.currency,
+          amount: neg(p.amount),
+        })),
       });
-      if (reversedLines.length) await tx.documentLine.createMany({ data: reversedLines });
+    }
+    await this.ledger.reverseDocument(tx, cid, id, reversal.id);
 
-      await this.stock.reverseDocumentMovements(tx, {
+    await tx.document.update({ where: { id }, data: { status: DocumentStatus.CANCELLED } });
+    await this.audit.log(
+      {
         companyId: cid,
-        originalDocumentId: id,
-        reversalDocumentId: reversal.id,
-        lineMap,
-        lineIndex,
-      });
-
-      if (original.payments.length) {
-        await tx.payment.createMany({
-          data: original.payments.map((p) => ({
-            id: uuidv7(),
-            companyId: cid,
-            documentId: reversal.id,
-            method: p.method,
-            currency: p.currency,
-            amount: neg(p.amount),
-          })),
-        });
-      }
-      await this.ledger.reverseDocument(tx, cid, id, reversal.id);
-
-      await tx.document.update({ where: { id }, data: { status: DocumentStatus.CANCELLED } });
-      await this.audit.log(
-        {
-          companyId: cid,
-          userId: user.userId,
-          action: 'document.cancel',
-          entityType: 'Document',
-          entityId: id,
-          payload: {
-            type: original.type,
-            number: original.number,
-            reversalId: reversal.id,
-            reversalNumber: reversal.number,
-            note,
-          },
+        userId: user.userId,
+        action: 'document.cancel',
+        entityType: 'Document',
+        entityId: id,
+        payload: {
+          type: original.type,
+          number: original.number,
+          reversalId: reversal.id,
+          reversalNumber: reversal.number,
+          note,
         },
-        tx,
-      );
-      return reversal.id;
-    });
+      },
+      tx,
+    );
+    return reversal.id;
   }
 
   /**

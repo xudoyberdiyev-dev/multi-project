@@ -92,6 +92,10 @@ export class ProblemFilter implements ExceptionFilter {
     }
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
+      // Multer chegarasi (LIMIT_FILE_SIZE) — biznes kodi FILE_TOO_LARGE (sprint-5.md).
+      if (status === 413 && exception.message === 'File too large') {
+        return businessProblem('FILE_TOO_LARGE');
+      }
       const code = STATUS_TO_CODE[status];
       if (code) {
         // Nest/Express ichki xabarlari (masalan, buzilgan JSON) — faqat 4xx uchun detail.

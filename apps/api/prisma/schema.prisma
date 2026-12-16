@@ -898,3 +898,19 @@ model IdempotencyRecord {
   @@unique([companyId, userId, key, method, route])
   @@index([expiresAt])
 }
+
+// ─────────────────── 12. PAROLNI TIKLASH KODLARI (Sprint 5) ───────────────────
+
+// Parolni tiklash SMS kodlari (FR-TIZ-02; docs/sprint-5.md). Sprint 1 dagi xotira omborini
+// almashtiradi — bir nechta instansda ham ishlaydi va qayta ishga tushganda yo'qolmaydi.
+// Kod ochiq saqlanmaydi (faqat SHA-256 xeshi). Bitta telefon — bitta faol kod.
+// Mavjud modellarni o'zgartirmaslik uchun relation maydonlarisiz (faqat ustunlar).
+model PasswordResetCode {
+  phone     String   @id
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}

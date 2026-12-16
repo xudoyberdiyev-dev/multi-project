@@ -8,11 +8,12 @@ Ko'p kompaniyali (multi-tenant) backend, veb va mobil ilovalar.
 
 ```
 apps/
-  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–4)
+  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–5)
   web/      Next.js (ADR-002) — hali boshlanmagan
   mobile/   Flutter + Riverpod (ADR-001, ADR-008) — hali boshlanmagan
 packages/   umumiy turlar (keyin openapi.yaml dan generatsiya qilinadi)
-docs/       sprint hujjatlari (docs/sprint-1.md … docs/sprint-4.md)
+docs/       sprint hujjatlari (docs/sprint-1.md … docs/sprint-5.md), zaxira (docs/backup.md)
+scripts/    backup.sh — kunlik pg_dump zaxirasi (docs/backup.md)
 ```
 
 `apps/api/prisma/schema.prisma` — ma'lumotlar bazasining yagona manbai (ADR-004).
@@ -35,6 +36,10 @@ npm run db:migrate          # prisma migrate dev
 npm run db:seed             # 31 ruxsat; SEED_* berilsa — kompaniya, "Egasi" roli va egasi
 npm run start:dev -w apps/api
 ```
+
+Ixtiyoriy muhit o'zgaruvchilari (Sprint 5, `apps/api/.env.example` da nomlari bor, qiymatlar git'ga
+yozilmaydi): `STORAGE_*` (fayllar: lokal disk yoki S3-mos bucket), `PUBLIC_API_URL` (logotip havolasi),
+`ESKIZ_*` (SMS; berilmasa SMS faqat log'ga yoziladi).
 
 API: `http://localhost:3000/api/v1`, tekshiruv: `GET /api/v1/health` → `{"status":"ok"}`.
 
@@ -128,6 +133,7 @@ alohida ketma-ketlik (`DocumentSequence`, tranzaksiya ichida atomar).
 | QT | Mijozdan qaytarish (SALE_RETURN, Sprint 4) |
 | AL | Almashtirish (EXCHANGE, Sprint 4) |
 | YQ | Yetkazib beruvchiga qaytarish (PURCHASE_RETURN, Sprint 4) |
+| BQ | Boshlang'ich qoldiq importi (OPENING_BALANCE, Sprint 5) |
 
 ### Egasi qarori kerak
 
@@ -189,3 +195,31 @@ Standart tanlovlar (egasi o'zgartirishi mumkin) va veb panel shakllaridan farqla
 
 Bajarilmadi (keyingi sprintlar): qarz SMS'i (FR-MIJ-10) va SMS shabloni, Eskiz.uz (Sprint 5), hisobotlar,
 chek PDF, akt-sverka (tasdiqlanmagan).
+
+## Sprint 5 holati — hisobotlar, bosh sahifa, SMS, chek PDF, fayllar, import, audit
+
+Batafsil: [docs/sprint-5.md](docs/sprint-5.md), zaxira: [docs/backup.md](docs/backup.md).
+Sxema: bitta additiv migratsiya (`PasswordResetCode` — parolni tiklash kodi bazada).
+
+Bajarildi:
+
+- 9 hisobot (`GET /reports/{name}`): savdo, qoldiq, tovar harakati, mahsulot foydasi, qarzdorlar, top
+  mijozlar, yetkazib beruvchilarga qarz, pul qoldig'i, xarajatlar. Davr, joy, savdo turi filtrlari,
+  UZS/USD (har hujjat o'z kursida), tannarx va foyda faqat `cost.view` bilan. Hammasi SQL'da yig'iladi,
+  moslashuv qoidalari testlarda tekshiriladi.
+- Bosh sahifa (`GET /dashboard`), ilova ichidagi eslatmalar (kunlik, takrorsiz).
+- SMS: Eskiz.uz (faqat env bilan) yoki log yuboruvchi, SMS shabloni, qo'lda va avtomatik qarz SMS'i,
+  har xabar holati bilan. Parolni tiklash kodi endi bazada.
+- Chek (58/80 mm) va A4 nakladnoy PDF, lotin va kirill (DejaVu Sans).
+- Fayllar: S3-mos bucket yoki lokal disk, tovar rasmi va logotip (tekshiruv, ≤ 5 MB), kompaniya
+  sozlamalari.
+- Boshlang'ich qoldiq importi: Excel/CSV shablon, qator xatolari, oldindan ko'rish, bitta hujjat bilan
+  qo'llash, to'liq bekor qilish.
+- Audit jurnali (`GET /audit-logs`), kirish, hujjat va sozlama amallari yoziladi.
+- Zaxira: `scripts/backup.sh` (pg_dump, 30 kun) va tiklash tartibi.
+
+Standart tanlovlar (egasi o'zgartirishi mumkin) va veb panel shakllaridan farqlar — `docs/sprint-5.md` da.
+
+Bajarilmadi: FR-HIS-14 (Excel eksport) va FR-MIJ-11 (akt-sverka) — tasdiqlanmagan; eski dastur backup
+formatidan import (format noma'lum); zaxirani Railway'da sozlash (infratuzilma, `docs/backup.md`);
+PostgreSQL RLS.

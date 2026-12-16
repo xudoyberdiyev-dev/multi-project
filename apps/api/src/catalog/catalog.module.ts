@@ -27,5 +27,6 @@ import { ProductsService } from './products/products.service';
     PackConfigsService,
     ProductsService,
   ],
+  exports: [ProductsService],
 })
 export class CatalogModule {}

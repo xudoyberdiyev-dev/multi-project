@@ -1,6 +1,6 @@
 import { postAuth } from './auth-routes';
 import { api } from './browser';
-import type * as T from './types';
+import type * as T from '@multishop/shared/api-types';
 
 /**
  * Barcha endpointlar — bitta joyda (06-api-spetsifikatsiyasi.md, docs/sprint-1..5.md).

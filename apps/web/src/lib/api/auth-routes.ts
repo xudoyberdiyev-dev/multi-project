@@ -1,5 +1,5 @@
 import { CSRF_HEADER } from './client';
-import { networkProblem, parseProblem } from './problem';
+import { networkProblem, parseProblem } from '@multishop/shared/problem';
 
 /** `/api/auth/{login,logout}` — tokenlar faqat serverda (httpOnly cookie). */
 export async function postAuth(action: 'login' | 'logout', body: unknown): Promise<void> {

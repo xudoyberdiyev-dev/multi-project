@@ -1,4 +1,4 @@
-import { ApiProblem, networkProblem, parseProblem } from './problem';
+import { ApiProblem, networkProblem, parseProblem } from '@multishop/shared/problem';
 
 /**
  * Brauzer → Next.js BFF (`/api/bff/*`) mijoz. Tokenlar httpOnly cookie'da, JS ularni ko'rmaydi.

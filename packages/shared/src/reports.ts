@@ -1,14 +1,8 @@
-import type { Currency, GroupBy, ReportName, ReportQuery, SaleKind } from '@/lib/api/types';
+import type { Currency, GroupBy, ReportName, ReportQuery, SaleKind } from './api-types';
 
 /** Har hisobot qabul qiladigan filtrlar (docs/sprint-5.md, ReportQuery). */
 export type Filter =
-  | 'period'
-  | 'location'
-  | 'saleKind'
-  | 'product'
-  | 'groupBy'
-  | 'overdueOnly'
-  | 'top';
+  'period' | 'location' | 'saleKind' | 'product' | 'groupBy' | 'overdueOnly' | 'top';
 export const FILTERS: Record<ReportName, Filter[]> = {
   sales: ['period', 'location', 'saleKind', 'groupBy'],
   stock: ['location', 'product'],

@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: 'standalone',
+  // Umumiy paket TS manbasi sifatida ulanadi (packages/shared, build bosqichisiz).
+  transpilePackages: ['@multishop/shared'],
   async headers() {
     return [
       {

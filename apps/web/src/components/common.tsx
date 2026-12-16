@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { problemMessage } from '@/lib/api/problem';
-import type { Currency } from '@/lib/api/types';
+import { problemMessage } from '@multishop/shared/problem';
+import type { Currency } from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
-import { formatMoney, formatNumber } from '@/lib/money';
+import { formatMoney, formatNumber } from '@multishop/shared/money';
 import { productLabel, useProductsMap } from '@/lib/queries';
 import { Alert, Button, EmptyState } from './ui';
 

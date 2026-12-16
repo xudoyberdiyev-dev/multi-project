@@ -7,7 +7,7 @@ import { DataTable, useCursorList } from '@/components/list';
 import { CategorySelect, LocationSelect } from '@/components/pickers';
 import { Badge, Card, Checkbox, Input, PageHeader } from '@/components/ui';
 import { stockApi } from '@/lib/api/endpoints';
-import type { StockRow } from '@/lib/api/types';
+import type { StockRow } from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
 import { productLabel, useLocations, useProductsMap } from '@/lib/queries';

@@ -7,9 +7,9 @@ import { IfCan, MoneyText, useDebounced } from '@/components/common';
 import { DataTable, useCursorList } from '@/components/list';
 import { Alert, Badge, Button, Card, Input, PageHeader, Select } from '@/components/ui';
 import { customersApi } from '@/lib/api/endpoints';
-import type { Customer, CustomerType } from '@/lib/api/types';
+import type { Customer, CustomerType } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
-import { isZero } from '@/lib/money';
+import { isZero } from '@multishop/shared/money';
 
 const balance = (c: Customer, currency: 'UZS' | 'USD') =>
   c.balances.find((b) => b.currency === currency);

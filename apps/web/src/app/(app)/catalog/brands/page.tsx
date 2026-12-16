@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ErrorBox } from '@/components/common';
 import { Button, Card, EmptyState, Input, PageHeader, Spinner } from '@/components/ui';
 import { catalogApi } from '@/lib/api/endpoints';
-import type { Brand } from '@/lib/api/types';
+import type { Brand } from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
 import { qk, useBrands } from '@/lib/queries';

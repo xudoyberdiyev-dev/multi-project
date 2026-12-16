@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { ErrorBox } from '@/components/common';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import { authApi } from '@/lib/api/endpoints';
-import { ApiProblem, isApiProblem } from '@/lib/api/problem';
+import { ApiProblem, isApiProblem } from '@multishop/shared/problem';
 import { safeNext } from '@/lib/auth/next-path';
 import { useI18n } from '@/lib/i18n';
 import { LocaleSwitch } from '../locale-switch';

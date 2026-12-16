@@ -4,18 +4,18 @@ Dec 8, 2026 · @Azizbee
 
 ## ADR ro'yxati
 
-19 ta qarorning hammasi qabul qilingan: 15 tasini egasi 2026-12-08..09 da tasdiqladi, 4 tasi tasdiqlangan biznes talablaridan to'g'ridan-to'g'ri kelib chiqadi.
+19 ta qarorning hammasi qabul qilingan: 15 tasini egasi 2026-12-08..09 da tasdiqladi, 4 tasi tasdiqlangan biznes talablaridan to'g'ridan-to'g'ri kelib chiqadi. 2026-12-15 da egasi mobil ilova uchun Flutter o'rniga React Native'ni tanladi: ADR-001 va ADR-008 o'rniga ADR-020 amal qiladi.
 
 | ADR | Qaror | Holat | Asos |
 | --- | --- | --- | --- |
-| ADR-001 | Mobil ilova — Flutter | Qabul qilingan | Egasi tasdiqladi |
+| ADR-001 | ~~Mobil ilova — Flutter~~ | O'zgartirildi (ADR-020) | Egasi tasdiqladi; 2026-12-15 egasi React Native'ni tanladi |
 | ADR-002 | Web panel — React / Next.js | Qabul qilingan | Egasi tasdiqladi |
 | ADR-003 | Backend — NestJS (TypeScript) | Qabul qilingan | Egasi tasdiqladi |
 | ADR-004 | Baza — PostgreSQL, ORM — Prisma | Qabul qilingan | Egasi tasdiqladi |
 | ADR-005 | Multi-tenant — bitta baza, company\_id + RLS | Qabul qilingan | Egasi tasdiqladi |
 | ADR-006 | Hosting — Railway (backend, baza) + Vercel (web) | Qabul qilingan | Egasi tasdiqladi |
 | ADR-007 | Monorepo | Qabul qilingan | Egasi tasdiqladi |
-| ADR-008 | Flutter holat boshqaruvi — Riverpod | Qabul qilingan | Egasi tasdiqladi |
+| ADR-008 | ~~Flutter holat boshqaruvi — Riverpod~~ | O'zgartirildi (ADR-020) | Egasi tasdiqladi; 2026-12-15 egasi React Native'ni tanladi |
 | ADR-009 | SMS — Eskiz.uz | Qabul qilingan | Egasi tasdiqladi |
 | ADR-010 | Faqat onlayn ishlash | Qabul qilingan | Egasi tasdiqladi (Bosqich 0) |
 | ADR-011 | Hujjatga asoslangan hisob, o'chirmasdan bekor qilish | Qabul qilingan | Biznes talabi (FR-OMB-03, FR-TIZ-05) |
@@ -27,6 +27,7 @@ Dec 8, 2026 · @Azizbee
 | ADR-017 | Access 15 daq. + refresh 30 kun, bcrypt | Qabul qilingan | Egasi tasdiqladi |
 | ADR-018 | Railway bucket + ikki qatlamli zaxira | Qabul qilingan | Egasi tasdiqladi |
 | ADR-019 | API konvensiyalari: REST/JSON, pul satr, RFC 9457, Idempotency-Key | Qabul qilingan | Egasi tasdiqladi (2026-12-09) |
+| ADR-020 | Mobil ilova — React Native (Expo) | Qabul qilingan | Egasi tasdiqladi (2026-12-15) |
 
 ## Texnologiya va infratuzilma
 
@@ -34,6 +35,7 @@ Barcha texnologik qarorlar loyihani bitta dasturchi AI yordamida yozishiga mosla
 
 ### ADR-001 Mobil ilova — Flutter
 
+- **O'zgartirildi: 2026-12-15 egasi React Native'ni tanladi** — amaldagi qaror: [ADR-020](#adr-020-mobil-ilova--react-native-expo).
 - **Kontekst:** Android va iOS kerak (PRD), yakka dasturchi.
 - **Qaror:** Flutter, bitta kod bazasi.
 - **Variantlar:** React Native, native Kotlin + Swift.
@@ -81,6 +83,7 @@ Barcha texnologik qarorlar loyihani bitta dasturchi AI yordamida yozishiga mosla
 
 ### ADR-008 Flutter — Riverpod
 
+- **O'zgartirildi: 2026-12-15 egasi React Native'ni tanladi** — holat boshqaruvi endi TanStack Query + React kontekst ([ADR-020](#adr-020-mobil-ilova--react-native-expo)).
 - **Qaror:** holat boshqaruvi Riverpod. **Variant:** Bloc.
 
 ### ADR-009 SMS — Eskiz.uz
@@ -158,6 +161,16 @@ Bu to'rt qaror taklif sifatida yozilgan va egasi tomonidan 2026-12-08 da tasdiql
 - **Qo'shimcha:** takroriy telefon — 409 ogohlantirish, `confirmDuplicate: true` bilan saqlanadi (FR-MIJ-01, FR-XAR-01).
 - **Batafsil:** [API spetsifikatsiyasi](https://claude.ai/artifact/Hxo8TqAM5poNU2N6zPwUTB).
 
+## Mobil ilova (qayta ko'rib chiqilgan)
+
+### ADR-020 Mobil ilova — React Native (Expo)
+
+- **Holat:** qabul qilingan, egasi 2026-12-15 da tasdiqladi. ADR-001 (Flutter) va ADR-008 (Riverpod) o'rnini bosadi.
+- **Kontekst:** Backend (NestJS) va web panel (Next.js) TypeScript'da yozildi; web panelda pul, xato (RFC 9457), i18n (lotin/kirill) va savat hisob-kitobi uchun tayyor, sinovdan o'tgan kod bor. Flutter (Dart) bu kodni qayta yozishni talab qiladi; yakka dasturchi va AI uchun bitta til (ADR-002, ADR-007 asosi) afzal.
+- **Qaror:** React Native, Expo (SDK 58, managed workflow), TypeScript strict. Navigatsiya — React Navigation 7 (pastki tablar + stack); server holati — TanStack Query; formalar — react-hook-form + zod; pul — decimal.js. Framework'siz umumiy kod `packages/shared` (`@multishop/shared`) da: API turlari, pul, xatolar, transliteratsiya, idempotency, savat — web va mobil bir xil manbadan foydalanadi. Tokenlar `expo-secure-store` da, PIN va biometrika `expo-local-authentication` bilan (FR-TIZ-03).
+- **Variantlar:** Flutter (avvalgi qaror), Expo Router (fayl asosidagi navigatsiya), native Kotlin + Swift.
+- **Oqibat:** Bitta til va umumiy paket — biznes qoidalari (pul yaxlitlash, xato matnlari, kirill) web va mobilda bir xil. Expo Go va EAS bilan tez sinov va yig'ish. Termo-printer (Bluetooth/USB ESC/POS) uchun native modul kerak — Expo dev build (config plugin) bilan Bosqich 2 da tekshiriladi; Expo Go'da ishlamaydi. Tafsilotlar: [docs/mobile.md](../mobile.md).
+
 ## QA review: ADR bosqichi
 
 ADR'lar PRD, FRD va jarayonlar hujjatiga zid emas. Uchta texnik xavf va bitta yangi savol aniqlandi; ular keyingi qadamlardan oldin yopilishi kerak.
@@ -179,7 +192,7 @@ ADR'lar PRD, FRD va jarayonlar hujjatiga zid emas. Uchta texnik xavf va bitta ya
 
 | Xavf | Nima qilinadi |
 | --- | --- |
-| Termo-printer modeli noma'lum; Flutter plagini printerni qo'llab-quvvatlamasligi mumkin | Ulanish turlari aniqlandi: Bluetooth, USB va Wi-Fi. Model hali tanlanmagan; ESC/POS buyruqlarini qo'llaydigan printer talab qilish taklif etiladi (tasdiqlanmagan). Model tanlangach, uch ulanish turi sinab ko'riladi |
+| Termo-printer modeli noma'lum; React Native (Expo dev build) moduli printerni qo'llab-quvvatlamasligi mumkin (2026-12-15 gacha: Flutter plagini) | Ulanish turlari aniqlandi: Bluetooth, USB va Wi-Fi. Model hali tanlanmagan; ESC/POS buyruqlarini qo'llaydigan printer talab qilish taklif etiladi (tasdiqlanmagan). Model tanlangach, uch ulanish turi sinab ko'riladi |
 | Eskiz.uz jo'natuvchi nomi va SMS shablonlarini oldindan tasdiqlashni talab qilishi mumkin | Eskiz shartlari ishlab chiqishdan oldin tekshiriladi |
 | CBU kurs xizmati xorijiy serverdan ishlamay qolishi mumkin | Ulanish Railway'dan sinab ko'riladi; ishlamasa, oxirgi kurs qoidasi (FR-HIS-02) qo'llanadi |
 

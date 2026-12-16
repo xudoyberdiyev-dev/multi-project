@@ -9,7 +9,7 @@ import { ErrorBox } from '@/components/common';
 import { DuplicateDialog, useDuplicateGuard } from '@/components/duplicate';
 import { Button, Card, Checkbox, Field, Input, Select, Textarea } from '@/components/ui';
 import { customersApi } from '@/lib/api/endpoints';
-import type { CustomerDetail, CustomerInput } from '@/lib/api/types';
+import type { CustomerDetail, CustomerInput } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { qk } from '@/lib/queries';
 

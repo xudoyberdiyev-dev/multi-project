@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ErrorBox, SuccessBox } from '@/components/common';
 import { Alert, Button, Card, Field, PageHeader, Spinner, Textarea } from '@/components/ui';
 import { settingsApi } from '@/lib/api/endpoints';
-import type { SmsTemplate } from '@/lib/api/types';
+import type { SmsTemplate } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 
 const DEFAULT_VARS = ['{name}', '{debt}', '{currency}', '{dueDate}', '{company}'];

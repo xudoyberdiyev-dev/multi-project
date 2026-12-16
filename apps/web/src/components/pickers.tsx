@@ -12,9 +12,9 @@ import {
   type PaymentMethod,
   type Product,
   type Supplier,
-} from '@/lib/api/types';
+} from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
-import { isValidMoneyInput, isZero } from '@/lib/money';
+import { isValidMoneyInput, isZero } from '@multishop/shared/money';
 import { productLabel, useCategories, useLocations } from '@/lib/queries';
 import { MoneyText, useDebounced } from './common';
 import { Button, Input, Select, cx } from './ui';

@@ -159,7 +159,7 @@ Oltita bosqich qoldi. Har bosqich oldingisi mijoz tomonidan tasdiqlangandan keyi
 
 ## Texnik arxitektura
 
-Tasdiqlangan: bitta NestJS backend, Flutter mobil ilova va Next.js web panel, hammasi onlayn; Railway + Vercel'da. Barcha qarorlar va asoslari — \[Arxitektura qarorlari (ADR)\](https://claude.ai/artifact/Ez5swCem278HaqL9EAx6d4).
+Tasdiqlangan: bitta NestJS backend, React Native (Expo) mobil ilova va Next.js web panel, hammasi onlayn; Railway + Vercel'da. Barcha qarorlar va asoslari — \[Arxitektura qarorlari (ADR)\](https://claude.ai/artifact/Ez5swCem278HaqL9EAx6d4).
 
 *Diagram: Ikkala ilova bitta backendga onlayn ulanadi (arxitektura · 2 ilova, 1 backend, 4 xizmat)*
 
@@ -167,7 +167,7 @@ Mobil ilova va web panel har amalni darhol serverga yuboradi, shuning uchun hamm
 
 | Qatlam | Taklif | Sabab |
 | --- | --- | --- |
-| Mobil | Flutter | Android va iOS bitta kod bazasida |
+| Mobil | React Native (Expo) — 2026-12-15 egasi Flutter o'rniga tanladi (ADR-020) | Android va iOS bitta kod bazasida; backend va web bilan bitta til (TypeScript), umumiy `packages/shared` |
 | Web panel | React | Katta jadvallar, import va hisobotlar uchun qulay |
 | Backend | Node.js (NestJS) | Bitta API ikkala mijoz uchun, barcha biznes qoidalari shu yerda |
 | Baza | PostgreSQL | Moliyaviy hisob uchun ishonchli tranzaksiyalar |

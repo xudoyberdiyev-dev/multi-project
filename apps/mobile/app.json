@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Multishop",
+    "slug": "multishop",
+    "scheme": "multishop",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "uz.multishop.mobile",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "uz.multishop.mobile",
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Ilovani Face ID bilan ochish uchun ruxsat bering."
+        }
+      ]
+    ]
+  }
+}

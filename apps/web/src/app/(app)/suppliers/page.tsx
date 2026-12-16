@@ -7,8 +7,8 @@ import { IfCan, useDebounced } from '@/components/common';
 import { DataTable, useCursorList } from '@/components/list';
 import { Badge, Button, Card, Input, PageHeader } from '@/components/ui';
 import { suppliersApi } from '@/lib/api/endpoints';
-import type { Supplier } from '@/lib/api/types';
-import { formatDate } from '@/lib/format';
+import type { Supplier } from '@multishop/shared/api-types';
+import { formatDate } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
 
 /** S-50 Yetkazib beruvchilar ro'yxati. */

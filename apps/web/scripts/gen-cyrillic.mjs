@@ -2,7 +2,7 @@
 // Ishga tushirish: npm run i18n:cyrl -w apps/web  (Node 22.18+ — .ts fayllarni to'g'ridan-to'g'ri yuklaydi)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildCyrillicMessages } from '../src/lib/i18n/translit.ts';
+import { buildCyrillicMessages } from '../../../packages/shared/src/i18n/translit.ts';
 
 const dir = fileURLToPath(new URL('../src/messages/', import.meta.url));
 const latn = JSON.parse(readFileSync(`${dir}uz-Latn.json`, 'utf8'));

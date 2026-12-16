@@ -8,7 +8,7 @@ import {
   locationsApi,
   suppliersApi,
 } from '@/lib/api/endpoints';
-import type { Product } from '@/lib/api/types';
+import type { Product } from '@multishop/shared/api-types';
 
 const LONG = 5 * 60_000;
 

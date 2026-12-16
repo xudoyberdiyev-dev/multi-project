@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, type QueryKey } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import type { Page } from '@/lib/api/types';
+import type { Page } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { ErrorBox } from './common';
 import { Button, EmptyState, Spinner, Table, Td, Th } from './ui';

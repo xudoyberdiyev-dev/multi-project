@@ -19,8 +19,8 @@ import {
 import { LocationSelect, PaymentsEditor, type PaymentRow } from '@/components/pickers';
 import { Button, Card, Field, PageHeader, Select, Textarea } from '@/components/ui';
 import { suppliersApi, warehouseApi } from '@/lib/api/endpoints';
-import { formatDate } from '@/lib/format';
-import type { DocumentView, PurchaseReturnInput } from '@/lib/api/types';
+import { formatDate } from '@multishop/shared/format';
+import type { DocumentView, PurchaseReturnInput } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { useSupplier } from '@/lib/queries';
 import { useDocumentSubmit } from '@/lib/use-submit';

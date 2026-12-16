@@ -53,14 +53,16 @@ src/
     api/bff/[...path]  backendga proksi (access token cookie'dan qo'shiladi)
   components/          UI bloklari, jadval/sahifalash, tanlagichlar, hujjat ko'rinishi
   lib/
-    api/types.ts       BARCHA API turlari (taxminiylari `@assumed` bilan belgilangan)
     api/endpoints.ts   BARCHA endpointlar
     api/client.ts      fetch mijozi: 401 → bitta refresh → bir marta qayta urinish
-    api/problem.ts     RFC 9457 xatolari → o'zbekcha xabar
-    money.ts           decimal.js: summa hisobi va formatlash
-    sale/cart.ts       savat → /sales/preview so'rovi, to'lov taqsimoti tekshiruvi
     nav.ts             menyu va ruxsat bo'yicha filtr
-    i18n/              tarjima, lotin → kirill transliteratsiya
+    i18n/              tarjima (cookie, provayder)
+  (umumiy, packages/shared → @multishop/shared/*)
+    api-types          BARCHA API turlari (taxminiylari `@assumed` bilan belgilangan)
+    problem            RFC 9457 xatolari → o'zbekcha xabar
+    money, format      decimal.js: summa hisobi va formatlash
+    sale/cart          savat → /sales/preview so'rovi, to'lov taqsimoti tekshiruvi
+    i18n/translit      lotin → kirill transliteratsiya
   messages/            uz-Latn.json (asosiy), uz-Cyrl.json (yaratilgan)
   middleware.ts        sessiyasiz foydalanuvchini /login ga yo'naltiradi
 ```

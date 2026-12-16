@@ -31,10 +31,10 @@ import {
   type CustomerDetail,
   type SmsMessage,
   type TimelineItem,
-} from '@/lib/api/types';
-import { formatDate, formatDateTime } from '@/lib/format';
+} from '@multishop/shared/api-types';
+import { formatDate, formatDateTime } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
-import { formatMoney, isZero, toMoneyString } from '@/lib/money';
+import { formatMoney, isZero, toMoneyString } from '@multishop/shared/money';
 import { useCustomer } from '@/lib/queries';
 import { useDocumentSubmit } from '@/lib/use-submit';
 

@@ -6,8 +6,8 @@ import { DataTable, useCursorList } from '@/components/list';
 import { Badge, Button, Card, PageHeader } from '@/components/ui';
 import { UNREAD_COUNT_KEY } from '@/components/shell';
 import { notificationsApi } from '@/lib/api/endpoints';
-import type { Notification } from '@/lib/api/types';
-import { formatDateTime } from '@/lib/format';
+import type { Notification } from '@multishop/shared/api-types';
+import { formatDateTime } from '@multishop/shared/format';
 import { describeNotification, notificationTarget } from '@/lib/notifications';
 import { useI18n } from '@/lib/i18n';
 

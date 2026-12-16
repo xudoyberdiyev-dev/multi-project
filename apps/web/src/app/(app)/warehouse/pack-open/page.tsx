@@ -8,7 +8,7 @@ import { DocCreated } from '@/components/doc-result';
 import { LocationSelect, ProductSearch } from '@/components/pickers';
 import { Button, Card, Field, Input, PageHeader } from '@/components/ui';
 import { stockApi, warehouseApi } from '@/lib/api/endpoints';
-import type { DocumentView, PackOpeningInput, Product } from '@/lib/api/types';
+import type { DocumentView, PackOpeningInput, Product } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { productLabel, useProduct } from '@/lib/queries';
 import { useDocumentSubmit } from '@/lib/use-submit';

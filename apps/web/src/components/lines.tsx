@@ -1,6 +1,6 @@
 'use client';
 
-import type { LineMode, PackConfig, Product, StockLineInput } from '@/lib/api/types';
+import type { LineMode, PackConfig, Product, StockLineInput } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { productLabel, usePackConfigs } from '@/lib/queries';
 import { ProductSearch } from './pickers';

@@ -13,7 +13,7 @@ import {
 import { LocationSelect } from '@/components/pickers';
 import { Alert, Button, Card, Field, PageHeader, Textarea } from '@/components/ui';
 import { warehouseApi } from '@/lib/api/endpoints';
-import type { DocumentView, TransferInput } from '@/lib/api/types';
+import type { DocumentView, TransferInput } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { useDocumentSubmit } from '@/lib/use-submit';
 

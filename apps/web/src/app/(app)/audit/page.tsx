@@ -5,8 +5,8 @@ import { useDebounced } from '@/components/common';
 import { DataTable, useCursorList } from '@/components/list';
 import { Card, Input, Modal, PageHeader } from '@/components/ui';
 import { auditApi } from '@/lib/api/endpoints';
-import type { AuditLogEntry } from '@/lib/api/types';
-import { formatDateTime } from '@/lib/format';
+import type { AuditLogEntry } from '@multishop/shared/api-types';
+import { formatDateTime } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
 
 /** S-91 Audit jurnali: kim, qachon, nima qildi (faqat o'qish). */

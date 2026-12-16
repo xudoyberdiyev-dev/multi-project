@@ -7,7 +7,7 @@ import { ErrorBox } from '@/components/common';
 import { DuplicateDialog, useDuplicateGuard } from '@/components/duplicate';
 import { Button, Card, Checkbox, Field, Input, Textarea } from '@/components/ui';
 import { suppliersApi } from '@/lib/api/endpoints';
-import type { SupplierDetail, SupplierInput } from '@/lib/api/types';
+import type { SupplierDetail, SupplierInput } from '@multishop/shared/api-types';
 import { useI18n } from '@/lib/i18n';
 import { qk } from '@/lib/queries';
 import { PHONE_RE } from '../customers/customer-form';

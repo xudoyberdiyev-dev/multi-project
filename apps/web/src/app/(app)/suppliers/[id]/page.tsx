@@ -11,10 +11,15 @@ import { DataTable, useCursorList } from '@/components/list';
 import { CurrencySelect, PaymentsEditor, type PaymentRow } from '@/components/pickers';
 import { Button, Card, Field, Modal, PageHeader, Spinner, Textarea } from '@/components/ui';
 import { suppliersApi } from '@/lib/api/endpoints';
-import { CURRENCIES, type Currency, type SupplierDetail, type TimelineItem } from '@/lib/api/types';
-import { formatDate } from '@/lib/format';
+import {
+  CURRENCIES,
+  type Currency,
+  type SupplierDetail,
+  type TimelineItem,
+} from '@multishop/shared/api-types';
+import { formatDate } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
-import { isZero } from '@/lib/money';
+import { isZero } from '@multishop/shared/money';
 import { useSupplier } from '@/lib/queries';
 import { useDocumentSubmit } from '@/lib/use-submit';
 

@@ -1,6 +1,4 @@
-import { buildCyrillicMessages, latinToCyrillic } from './translit';
-import latn from '../../messages/uz-Latn.json';
-import cyrl from '../../messages/uz-Cyrl.json';
+import { buildCyrillicMessages, latinToCyrillic, transliterateMessages } from './translit';
 
 describe('latinToCyrillic', () => {
   it.each([
@@ -35,7 +33,18 @@ describe('latinToCyrillic', () => {
     expect(latinToCyrillic("O'zbek")).toBe('Ўзбек');
   });
 
-  it('committed Cyrillic messages are up to date with the Latin file', () => {
-    expect(cyrl).toEqual(buildCyrillicMessages(latn));
+  it('transliterates a message tree but keeps locale names and the app name', () => {
+    const latn = {
+      app: { name: 'Multishop', title: 'Bosh sahifa' },
+      enums: { locale: { UZ_LATN: "O'zbekcha (lotin)" } },
+      nested: { deep: { text: "To'lov {amount}" } },
+    };
+    const cyrl = buildCyrillicMessages(latn);
+    expect(cyrl).toEqual({
+      app: { name: 'Multishop', title: 'Бош саҳифа' },
+      enums: { locale: { UZ_LATN: "O'zbekcha (lotin)" } },
+      nested: { deep: { text: 'Тўлов {amount}' } },
+    });
+    expect(transliterateMessages({ a: 'Mijoz' })).toEqual({ a: 'Мижоз' });
   });
 });

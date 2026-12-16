@@ -1,0 +1,36 @@
+{
+  "name": "@multishop/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Web va mobil uchun umumiy, freymvorksiz kod: API turlari, pul, xatolar, transliteratsiya",
+  "sideEffects": false,
+  "exports": {
+    "./api-types": "./src/api-types.ts",
+    "./money": "./src/money.ts",
+    "./format": "./src/format.ts",
+    "./idempotency": "./src/idempotency.ts",
+    "./problem": "./src/problem.ts",
+    "./reports": "./src/reports.ts",
+    "./notifications": "./src/notifications.ts",
+    "./sale/cart": "./src/sale/cart.ts",
+    "./i18n/translit": "./src/i18n/translit.ts",
+    "./i18n/translate": "./src/i18n/translate.ts"
+  },
+  "scripts": {
+    "lint": "eslint . && prettier --check \"src/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "decimal.js": "10.6.0"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "^10.1.0",
+    "prettier": "^3.4.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "5.1.2"
+  }
+}

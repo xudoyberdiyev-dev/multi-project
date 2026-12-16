@@ -37,10 +37,10 @@ import {
   type Product,
   type SaleInput,
   type SaleView,
-} from '@/lib/api/types';
+} from '@multishop/shared/api-types';
 import { useAuth } from '@/lib/auth/auth';
 import { useI18n } from '@/lib/i18n';
-import { formatMoney, isValidMoneyInput, isZero } from '@/lib/money';
+import { formatMoney, isValidMoneyInput, isZero } from '@multishop/shared/money';
 import { productLabel, useLocations, useProductsMap } from '@/lib/queries';
 import {
   addItem,
@@ -52,7 +52,7 @@ import {
   validatePaymentSplit,
   type CartItem,
   type SaleDraft,
-} from '@/lib/sale/cart';
+} from '@multishop/shared/sale/cart';
 import { useDocumentSubmit } from '@/lib/use-submit';
 import { AddItemPanel } from './add-item';
 

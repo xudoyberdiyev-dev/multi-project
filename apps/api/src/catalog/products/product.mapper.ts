@@ -41,11 +41,11 @@ export interface Product {
   retailUnitPrice: string | null;
   sizes: ProductSize[];
   attributes: AttributeValue[];
-  /** Qoldiq Sprint 2 da qo'shiladi. */
+  /** Barcha joylardagi jami juft/dona (to'liq qadoqlar × partiya juftlari + ochiq + dona). */
   stockUnits: number;
 }
 
-export function toProduct(p: ProductRow): Product {
+export function toProduct(p: ProductRow, stockUnits = 0): Product {
   return {
     id: p.id,
     categoryId: p.categoryId,
@@ -76,6 +76,6 @@ export function toProduct(p: ProductRow): Product {
     attributes: p.attributes
       .map((a) => ({ attributeDefinitionId: a.attributeDefinitionId, value: a.value }))
       .sort((a, b) => a.attributeDefinitionId.localeCompare(b.attributeDefinitionId)),
-    stockUnits: 0,
+    stockUnits,
   };
 }

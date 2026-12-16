@@ -8,11 +8,11 @@ Ko'p kompaniyali (multi-tenant) backend, veb va mobil ilovalar.
 
 ```
 apps/
-  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1 da tayyor)
+  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1–2)
   web/      Next.js (ADR-002) — hali boshlanmagan
   mobile/   Flutter + Riverpod (ADR-001, ADR-008) — hali boshlanmagan
 packages/   umumiy turlar (keyin openapi.yaml dan generatsiya qilinadi)
-docs/       sprint hujjatlari (docs/sprint-1.md — Sprint 1 spetsifikatsiyasi)
+docs/       sprint hujjatlari (docs/sprint-1.md, docs/sprint-2.md)
 ```
 
 `apps/api/prisma/schema.prisma` — ma'lumotlar bazasining yagona manbai (ADR-004).
@@ -67,6 +67,10 @@ CI: `.github/workflows/ci.yml` (Node 22, Postgres 16, migrate deploy, lint, buil
   bazadan yuklanadi, shuning uchun rol o'zgarishi va foydalanuvchini o'chirish darhol kuchga kiradi.
 - Multi-tenant (ADR-005): har so'rov chaqiruvchining `companyId` si bo'yicha filtrlanadi;
   boshqa kompaniya yozuvi — 404.
+- Hujjat yaratuvchi har `POST` (kirim, ko'chirish, qadoq ochish, brak, xarajat, bekor qilish)
+  `Idempotency-Key` sarlavhasini talab qiladi (yo'q bo'lsa 400); bir xil kalit + foydalanuvchi →
+  birinchi hujjat qaytadi (201), ikkinchisi yaratilmaydi.
+- Sana: server UTC'da, biznes kuni (kurs sanasi, hujjat yili, `from`/`to` filtrlari) — Asia/Tashkent.
 
 ## Sprint 1 holati
 
@@ -81,9 +85,55 @@ Bajarildi:
 Bajarilmadi (keyingi sprintlar):
 
 - Model rasmi yuklash `PUT /products/{id}/image` (fayl saqlash, ADR-018).
-- CBU valyuta kursi (`/exchange-rates`, Sprint 3), `/dashboard`, `/notifications`.
+- `/dashboard`, `/notifications` (CBU kursi Sprint 2 da qilindi).
 - PostgreSQL RLS siyosatlari (ADR-005 qo'shimcha himoya) — hozir faqat ilova darajasida filtrlash.
 - Haqiqiy Eskiz.uz SMS yuboruvchi va doimiy (Redis/DB) tiklash kodi ombori — Sprint 5.
   Hozir: `LoggingSmsSender` (kodni log'ga yozmaydi) va xotiradagi `ResetCodeStore`
   (10 daqiqa, 5 urinish; bitta instans uchun).
 - Veb (Next.js) va mobil (Flutter) UI.
+
+## Sprint 2 holati — omborlar, kirim, FIFO partiyalar
+
+Batafsil: [docs/sprint-2.md](docs/sprint-2.md).
+
+Bajarildi:
+
+- CBU USD kursi: har kuni 09:00 (Asia/Tashkent) va ishga tushganda olinadi, tarix saqlanadi;
+  olib bo'lmasa oxirgi kurs ishlatiladi (`isStale: true`). `GET /exchange-rates/latest`.
+- Yetkazib beruvchilar (ro'yxat, yaratish, tahrirlash, qarz balansi), telefon takrori ogohlantirishi.
+- Hujjatlar: kirim (har qator — partiya, qadoq tarkibi, to'lov/qarz), qadoqni ochish, ko'chirish,
+  brak, tovarga oid xarajat; jurnal va bekor qilish (teskari hujjat).
+- Qoldiq kitobi (`StockService`): FIFO, `SELECT ... FOR UPDATE` qulflari, manfiy qoldiq yo'q,
+  har o'zgarish `StockMovement` bilan bitta tranzaksiyada. `GET /stock`, `GET /stock/products/{id}`.
+- `Product.stockUnits` endi haqiqiy qoldiqni ko'rsatadi.
+
+### Hujjat raqamlari
+
+Format: `<PREFIKS>-<yil>-<6 xonali>` (yil — Asia/Tashkent bo'yicha), har kompaniya, tur va yil uchun
+alohida ketma-ketlik (`DocumentSequence`, tranzaksiya ichida atomar).
+
+| Prefiks | Hujjat |
+| --- | --- |
+| KR | Kirim (PURCHASE) |
+| KC | Ko'chirish (TRANSFER) |
+| QO | Qadoqni ochish (PACK_OPEN) |
+| BR | Brak / yo'qotish (WRITE_OFF) |
+| XR | Xarajat (EXPENSE) |
+| BK | Bekor qilish (REVERSAL) |
+
+### Egasi qarori kerak
+
+1. **Idempotency kalitlari uchun doimiy jadval.** Sxemada jadval yo'q, hozir `IdempotencyStore`
+   xotirada (24 soat, bitta instans; qayta ishga tushganda yo'qoladi). Taklif: `IdempotencyKey`
+   jadvali (`companyId`, `userId`, `key`, `documentId`, `createdAt`).
+2. **`PurchaseLineInput.size`** — dona tovar o'lchami uchun spetsifikatsiyaga qo'shildi (ixtiyoriy).
+3. **Ombor → do'kon, dona (PIECE) tovar.** FR-OMB-10 "faqat to'liq qadoq" qoidasi qadoqli tovarga
+   qo'llandi; qadog'i yo'q dona tovar PIECE qatori bilan ko'chiriladi. Tasdiqlang.
+4. **`isLow`** tovar × joy qatori bo'yicha hisoblanadi (har joyda alohida). Butun kompaniya bo'yicha
+   kerak bo'lsa — ayting.
+5. **Kirim narxlari va `cost.view`.** Faqat `costTotal`/`costAmount` yashiriladi; kirim hujjatidagi
+   `unitPrice`/`total` (aslida partiya narxi) `document.view` bilan ko'rinadi.
+6. **Boshqa valyutadagi to'lov** (kirim va xarajatda) hozircha 400 — keyingi sprint.
+
+Bajarilmadi (keyingi sprintlar): yetkazib beruvchi to'lovlari va hisob-kitob varag'i (Sprint 4),
+yarim qadoq (HALF_PACK), boshlang'ich qoldiq importi, yetkazib beruvchiga qaytarish.

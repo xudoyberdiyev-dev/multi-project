@@ -1,0 +1,94 @@
+import { Body, Controller, Post } from '@nestjs/common';
+import { AuthUser } from '../common/auth/auth-user';
+import { CurrentUser, RequirePermission } from '../common/auth/decorators';
+import { IdempotencyKey } from '../common/idempotency/idempotency-key.decorator';
+import { DocumentView } from '../documents/document.mapper';
+import { ExpensesService } from './expenses.service';
+import { PackOpeningsService } from './pack-openings.service';
+import { PurchasesService } from './purchases.service';
+import { TransfersService } from './transfers.service';
+import {
+  ExpenseInput,
+  PackOpeningInput,
+  PurchaseInput,
+  TransferInput,
+  WriteOffInput,
+} from './warehouse.dto';
+import { WriteOffsService } from './write-offs.service';
+
+// Har hujjat yaratuvchi POST `Idempotency-Key` sarlavhasini talab qiladi (ADR-019 qoida 5).
+
+@Controller('purchases')
+export class PurchasesController {
+  constructor(private readonly purchases: PurchasesService) {}
+
+  @Post()
+  @RequirePermission('purchase.create')
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() body: PurchaseInput,
+    @IdempotencyKey() key: string,
+  ): Promise<DocumentView> {
+    return this.purchases.create(user, body, key);
+  }
+}
+
+@Controller('pack-openings')
+export class PackOpeningsController {
+  constructor(private readonly packOpenings: PackOpeningsService) {}
+
+  @Post()
+  @RequirePermission('pack.open')
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() body: PackOpeningInput,
+    @IdempotencyKey() key: string,
+  ): Promise<DocumentView> {
+    return this.packOpenings.create(user, body, key);
+  }
+}
+
+@Controller('transfers')
+export class TransfersController {
+  constructor(private readonly transfers: TransfersService) {}
+
+  @Post()
+  @RequirePermission('transfer.create')
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() body: TransferInput,
+    @IdempotencyKey() key: string,
+  ): Promise<DocumentView> {
+    return this.transfers.create(user, body, key);
+  }
+}
+
+@Controller('write-offs')
+export class WriteOffsController {
+  constructor(private readonly writeOffs: WriteOffsService) {}
+
+  @Post()
+  @RequirePermission('writeoff.create')
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() body: WriteOffInput,
+    @IdempotencyKey() key: string,
+  ): Promise<DocumentView> {
+    return this.writeOffs.create(user, body, key);
+  }
+}
+
+@Controller('expenses')
+export class ExpensesController {
+  constructor(private readonly expenses: ExpensesService) {}
+
+  @Post()
+  @RequirePermission('expense.create')
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() body: ExpenseInput,
+    @IdempotencyKey() key: string,
+  ): Promise<DocumentView> {
+    return this.expenses.create(user, body, key);
+  }
+}

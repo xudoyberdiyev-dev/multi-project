@@ -17,7 +17,7 @@ export interface Problem {
   status: number;
   code: string;
   detail?: string;
-  errors?: FieldError[];
+  errors?: FieldError[] | Record<string, unknown>[];
 }
 
 const STATUS_TO_CODE: Record<number, HttpErrorCode> = {
@@ -42,13 +42,18 @@ function httpProblem(code: HttpErrorCode, detail?: string, errors?: FieldError[]
   };
 }
 
-export function businessProblem(code: BusinessErrorCode, detail?: string): Problem {
+export function businessProblem(
+  code: BusinessErrorCode,
+  detail?: string,
+  errors?: Record<string, unknown>[],
+): Problem {
   return {
     type: problemType(code),
     title: BUSINESS_ERRORS[code],
     status: 409,
     code,
     ...(detail ? { detail } : {}),
+    ...(errors && errors.length ? { errors } : {}),
   };
 }
 
@@ -72,7 +77,7 @@ export class ProblemFilter implements ExceptionFilter {
 
   private toProblem(exception: unknown): Problem {
     if (exception instanceof BusinessError) {
-      return businessProblem(exception.code, exception.detail);
+      return businessProblem(exception.code, exception.detail, exception.errors);
     }
     if (exception instanceof ApiError) {
       return httpProblem(exception.code, exception.detail, exception.errors);

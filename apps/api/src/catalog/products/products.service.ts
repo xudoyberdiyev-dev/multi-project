@@ -6,6 +6,7 @@ import { notFound, validationError } from '../../common/errors/api-errors';
 import { BusinessError } from '../../common/errors/business-error';
 import { DEFAULT_LIMIT, decodeCursor, encodeCursor, Page } from '../../common/pagination/cursor';
 import { PrismaService } from '../../prisma/prisma.service';
+import { StockQueryService } from '../../stock/stock-query.service';
 import {
   AttributeValueInput,
   ProductInput,
@@ -22,6 +23,7 @@ export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly stock: StockQueryService,
   ) {}
 
   /** Kursor bilan sahifalash; tartib: name, id (barqaror). */
@@ -50,8 +52,12 @@ export class ProductsService {
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
     const last = page[page.length - 1];
+    const units = await this.stock.totalUnitsByProduct(
+      user.companyId,
+      page.map((p) => p.id),
+    );
     return {
-      items: page.map(toProduct),
+      items: page.map((p) => toProduct(p, units.get(p.id) ?? 0)),
       nextCursor: hasMore && last ? encodeCursor({ n: last.name, i: last.id }) : null,
     };
   }
@@ -62,7 +68,8 @@ export class ProductsService {
       include: productInclude,
     });
     if (!row) throw notFound('Product not found');
-    return toProduct(row);
+    const units = await this.stock.totalUnitsByProduct(user.companyId, [row.id]);
+    return toProduct(row, units.get(row.id) ?? 0);
   }
 
   async create(user: AuthUser, input: ProductInput): Promise<Product> {

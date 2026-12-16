@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n';
 import type { HomeStackParams } from '../../navigation/types';
 import { qk } from '../../queries';
 import { useEndpoints } from '../../services';
-import { space } from '../../theme';
+import { colors, space } from '../../theme';
 import {
   Badge,
   Button,
@@ -168,5 +168,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
-  danger: { color: '#b91c1c' },
+  danger: { color: colors.danger },
 });

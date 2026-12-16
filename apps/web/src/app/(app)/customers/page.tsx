@@ -51,7 +51,7 @@ function CustomersList() {
       />
       {paymentMode ? (
         <div className="mb-3">
-          <Alert tone="indigo">{t('customers.pickCustomer')}</Alert>
+          <Alert tone="primary">{t('customers.pickCustomer')}</Alert>
         </div>
       ) : null}
       <Card>
@@ -98,7 +98,7 @@ function CustomersList() {
                   {c.name}
                   {!c.isActive ? (
                     <span className="ml-2">
-                      <Badge tone="gray">{t('common.inactive')}</Badge>
+                      <Badge tone="neutral">{t('common.inactive')}</Badge>
                     </span>
                   ) : null}
                 </span>

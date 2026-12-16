@@ -199,7 +199,7 @@ export function ProductEditor({ product }: { product?: Product }) {
             </div>
             {attributes.length ? (
               <div className="sm:col-span-2">
-                <p className="mb-2 text-xs font-medium text-slate-600">{t('catalog.attributes')}</p>
+                <p className="mb-2 text-xs font-medium text-text-2">{t('catalog.attributes')}</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {attributes.map((a) => (
                     <Field key={a.id} label={a.name}>
@@ -266,8 +266,8 @@ function BarcodesField({
   const units: BarcodeUnit[] = unitKind === 'PACKED' ? ['PACK', 'UNIT'] : ['UNIT'];
   return (
     <div className="sm:col-span-2">
-      <p className="mb-1 text-xs font-medium text-slate-600">{t('catalog.barcodes')}</p>
-      <p className="mb-2 text-xs text-slate-500">{t('catalog.barcodesHint')}</p>
+      <p className="mb-1 text-xs font-medium text-text-2">{t('catalog.barcodes')}</p>
+      <p className="mb-2 text-xs text-text-2">{t('catalog.barcodesHint')}</p>
       {drafts.length ? (
         <Table>
           <thead>
@@ -291,7 +291,7 @@ function BarcodesField({
                       if (e.key === 'Enter') e.preventDefault();
                     }}
                   />
-                  {errors[i] ? <p className="mt-1 text-xs text-red-600">{t(errors[i]!)}</p> : null}
+                  {errors[i] ? <p className="mt-1 text-xs text-danger">{t(errors[i]!)}</p> : null}
                 </Td>
                 <Td>
                   <Select
@@ -454,14 +454,14 @@ function PricesCard({ product }: { product: Product }) {
                 />
               )}
             </Field>
-            <p className="text-sm text-slate-600 sm:col-span-2">
+            <p className="text-sm text-text-2 sm:col-span-2">
               {t('catalog.wholesaleUnitPrice')}:{' '}
               <MoneyText value={product.wholesaleUnitPrice} currency={product.priceCurrency} />
             </p>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <p className="text-xs text-slate-500">{t('catalog.sizeHint')}</p>
+            <p className="text-xs text-text-2">{t('catalog.sizeHint')}</p>
             <Table>
               <thead>
                 <tr>
@@ -566,7 +566,7 @@ function ImageCard({ product }: { product: Product }) {
           <img
             src={fileUrl(product.imageFileId) ?? undefined}
             alt={product.name}
-            className="h-40 w-40 rounded border border-slate-200 object-contain"
+            className="h-40 w-40 rounded border border-line object-contain"
           />
         ) : null}
         <input

@@ -1,9 +1,69 @@
 @import 'tailwindcss';
 
+/*
+ * Ranglar (egasi tanlagan, 15-dekabr): zamonaviy oq fon + binafsha urg'u.
+ * Rangni faqat shu :root blokida o'zgartiring — barcha sahifalar `bg-primary`, `text-text-2`,
+ * `border-line` kabi nomlar orqali shu o'zgaruvchilarni ishlatadi. Qiymatlar
+ * packages/shared/src/theme.ts (mobil ilova) bilan bir xil bo'lishi kerak — buni test tekshiradi.
+ */
 :root {
   color-scheme: light;
+
+  --primary: #7c3aed;
+  --primary-hover: #6d28d9;
+  --primary-active: #5b21b6;
+  --primary-soft: #f3eeff;
+  --primary-border: #ddd6fe;
+  --on-primary: #ffffff;
+
+  --bg: #fafafa;
+  --card: #ffffff;
+  --border: #eaeaea;
+
+  --text: #111827;
+  --text-2: #6b7280;
+  --text-3: #9ca3af;
+
+  --success: #067647;
+  --success-bg: #ecfdf3;
+  --warning: #b54708;
+  --warning-bg: #fff7e6;
+  --danger: #b42318;
+  --danger-bg: #fef0ef;
+
+  --radius: 10px;
+  /* --font-inter — next/font (layout.tsx); bo'lmasa o'rnatilgan Inter yoki tizim shrifti. */
+  --font-body: var(--font-inter, Inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Tailwind nomlari: bg-primary, text-text-2, border-line, bg-success-bg, rounded-theme va h.k. */
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-border: var(--primary-border);
+  --color-on-primary: var(--on-primary);
+
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-line: var(--border);
+
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+
+  --radius-theme: var(--radius);
+  --font-sans: var(--font-body);
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-bg text-text antialiased;
 }

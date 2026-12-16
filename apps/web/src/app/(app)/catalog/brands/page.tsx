@@ -52,7 +52,7 @@ export default function BrandsPage() {
         {brands.isLoading ? <Spinner label={t('common.loading')} /> : null}
         {brands.error ? <ErrorBox error={brands.error} /> : null}
         {brands.data && !brands.data.length ? <EmptyState text={t('common.empty')} /> : null}
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-line">
           {(brands.data ?? []).map((b) => (
             <BrandRow key={b.id} brand={b} manage={manage} />
           ))}

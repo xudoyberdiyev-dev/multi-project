@@ -67,12 +67,12 @@ export function AddItemPanel({
   };
 
   return (
-    <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3">
+    <div className="rounded-theme border border-primary-border bg-primary-soft/50 p-3">
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
           <p className="font-medium">{productLabel(product)}</p>
           {stock.data ? (
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-text-2">
               {t('stock.fullPacks')}: {stock.data.fullPacks}
               {packed
                 ? ` · ${t('stock.openPackUnits')}: ${[...openBySize.values()].reduce((a, b) => a + b, 0)}`
@@ -84,17 +84,15 @@ export function AddItemPanel({
           ✕
         </Button>
       </div>
-      <p className="mb-1 text-xs font-medium text-slate-600">{t('sales.howToSell')}</p>
+      <p className="mb-1 text-xs font-medium text-text-2">{t('sales.howToSell')}</p>
       <div className="mb-3 flex flex-wrap gap-2">
         {modes.map((m) => (
           <button
             key={m}
             type="button"
             className={cx(
-              'rounded-md border px-3 py-1.5 text-sm',
-              m === mode
-                ? 'border-indigo-600 bg-indigo-600 text-white'
-                : 'border-slate-300 bg-white',
+              'rounded-theme border px-3 py-1.5 text-sm',
+              m === mode ? 'border-primary bg-primary text-on-primary' : 'border-line bg-card',
             )}
             onClick={() => setMode(m)}
           >
@@ -104,13 +102,13 @@ export function AddItemPanel({
       </div>
       {mode === 'HALF_PACK' ? (
         <div className="mb-3">
-          <p className="mb-1 text-xs text-slate-600">{t('sales.pickSizes')}</p>
+          <p className="mb-1 text-xs text-text-2">{t('sales.pickSizes')}</p>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {sizes.map((s) => (
               <label key={s} className="flex flex-col text-xs">
                 <span>
                   {s}{' '}
-                  <span className="text-slate-500">
+                  <span className="text-text-2">
                     ({t('sales.openAvailable', { count: openBySize.get(s) ?? 0 })})
                   </span>
                 </span>
@@ -127,7 +125,7 @@ export function AddItemPanel({
             ))}
           </div>
           {halfList.some((h) => h.quantity > (openBySize.get(h.size) ?? 0)) ? (
-            <p className="mt-1 text-xs text-amber-700">{t('sales.packWillOpen')}</p>
+            <p className="mt-1 text-xs text-warning">{t('sales.packWillOpen')}</p>
           ) : null}
         </div>
       ) : (
@@ -160,7 +158,7 @@ export function AddItemPanel({
             />
           </label>
           {mode === 'UNIT' && size && qty > (openBySize.get(size) ?? 0) ? (
-            <p className="text-xs text-amber-700">{t('sales.packWillOpen')}</p>
+            <p className="text-xs text-warning">{t('sales.packWillOpen')}</p>
           ) : null}
         </div>
       )}

@@ -80,7 +80,7 @@ function StockList() {
                   {productLabel(products.get(r.productId)) || r.productId.slice(0, 8)}
                   {r.isLow ? (
                     <span className="ml-2">
-                      <Badge tone="amber">{t('stock.low')}</Badge>
+                      <Badge tone="warning">{t('stock.low')}</Badge>
                     </span>
                   ) : null}
                 </span>

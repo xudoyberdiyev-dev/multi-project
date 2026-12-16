@@ -75,7 +75,7 @@ export default function LocationsPage() {
         {locations.error ? <ErrorBox error={locations.error} /> : null}
         {locations.data?.length ? (
           <Table>
-            <thead className="bg-slate-50">
+            <thead className="bg-bg">
               <tr>
                 <Th>{t('common.name')}</Th>
                 <Th>{t('common.type')}</Th>
@@ -83,7 +83,7 @@ export default function LocationsPage() {
                 <Th />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {locations.data.map((l) => (
                 <LocationRow key={l.id} location={l} />
               ))}
@@ -130,7 +130,7 @@ function LocationRow({ location }: { location: Location }) {
           </Select>
         </Td>
         <Td>
-          <Badge tone={location.isActive ? 'green' : 'gray'}>
+          <Badge tone={location.isActive ? 'success' : 'neutral'}>
             {location.isActive ? t('common.active') : t('common.inactive')}
           </Badge>
         </Td>

@@ -177,7 +177,7 @@ export default function PurchasePage() {
             </Link>
           }
         />
-        <p className="mt-3 text-sm text-slate-600">{t('warehouse.expenseAfterPurchase')}</p>
+        <p className="mt-3 text-sm text-text-2">{t('warehouse.expenseAfterPurchase')}</p>
       </div>
     );
   }
@@ -235,7 +235,7 @@ export default function PurchasePage() {
           {lines.length ? (
             <div className="mt-3">
               <Table>
-                <thead className="bg-slate-50">
+                <thead className="bg-bg">
                   <tr>
                     <Th>{t('common.product')}</Th>
                     <Th>{t('common.size')}</Th>
@@ -245,7 +245,7 @@ export default function PurchasePage() {
                     <Th />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {lines.map((l) => {
                     const packed = l.product.unitKind === 'PACKED';
                     const sizes = l.product.sizes.filter((s) => s.isActive).map((s) => s.size);
@@ -253,7 +253,7 @@ export default function PurchasePage() {
                       <tr key={l.key} className="align-top">
                         <Td className="whitespace-normal">
                           <div>{productLabel(l.product)}</div>
-                          <div className="text-xs text-slate-500">
+                          <div className="text-xs text-text-2">
                             {t(`enums.lineMode.${packed ? 'FULL_PACK' : 'PIECE'}`)}
                           </div>
                           {packed ? (
@@ -278,7 +278,7 @@ export default function PurchasePage() {
                           ) : sizes.length ? (
                             <select
                               aria-label={t('common.size')}
-                              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                              className="rounded-theme border border-line px-2 py-1.5 text-sm"
                               value={l.size}
                               onChange={(e) => update(l.key, { size: e.target.value })}
                             >
@@ -349,16 +349,16 @@ export default function PurchasePage() {
             </p>
             <PaymentsEditor rows={payments} onChange={setPayments} fixedCurrency={currency} />
             <dl className="grid grid-cols-2 gap-1 text-sm">
-              <dt className="text-slate-500">{t('warehouse.paidNow')}</dt>
+              <dt className="text-text-2">{t('warehouse.paidNow')}</dt>
               <dd className="text-right">
                 <MoneyText value={paid} currency={currency} />
               </dd>
-              <dt className="text-slate-500">{t('warehouse.debtToSupplier')}</dt>
-              <dd className="text-right font-medium text-red-700">
+              <dt className="text-text-2">{t('warehouse.debtToSupplier')}</dt>
+              <dd className="text-right font-medium text-danger">
                 <MoneyText value={overpaid ? '0' : subMoney(total, paid)} currency={currency} />
               </dd>
             </dl>
-            {overpaid ? <Alert tone="amber">{t('warehouse.paymentExceeds')}</Alert> : null}
+            {overpaid ? <Alert tone="warning">{t('warehouse.paymentExceeds')}</Alert> : null}
             <Field label={t('common.note')}>
               {(id) => (
                 <Textarea id={id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -387,7 +387,7 @@ function PackItemsEditor({
     onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   return (
     <div className="mt-2 flex flex-col gap-1">
-      <span className="text-xs text-slate-500">{t('warehouse.packItems')}</span>
+      <span className="text-xs text-text-2">{t('warehouse.packItems')}</span>
       {items.map((it, i) => (
         <div key={i} className="flex items-center gap-1">
           <Input

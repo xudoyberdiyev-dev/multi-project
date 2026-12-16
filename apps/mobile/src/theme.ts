@@ -1,18 +1,31 @@
+import { palette, theme } from '@multishop/shared/theme';
+
+/**
+ * Mobil ranglar — yagona manba `packages/shared/src/theme.ts` (egasi tanlagan palitra, 15-dekabr).
+ * Rangni o'sha faylda o'zgartiring; bu yerda faqat ekranlar ishlatadigan nomlar.
+ */
 export const colors = {
-  bg: '#f5f6f8',
-  card: '#ffffff',
-  text: '#16181d',
-  muted: '#6b7280',
-  border: '#e2e5ea',
-  primary: '#1d4ed8',
-  primaryText: '#ffffff',
-  danger: '#b91c1c',
-  dangerBg: '#fdecec',
-  warning: '#92400e',
-  warningBg: '#fef3c7',
-  success: '#166534',
-  successBg: '#dcfce7',
+  bg: palette.bg,
+  card: palette.card,
+  text: palette.text,
+  text2: palette.text2,
+  text3: palette.text3,
+  /** Ikkinchi darajali matn (= text2). */
+  muted: palette.text2,
+  border: palette.border,
+  primary: palette.primary,
+  primaryHover: palette.primaryHover,
+  primaryActive: palette.primaryActive,
+  primarySoft: palette.primarySoft,
+  primaryBorder: palette.primaryBorder,
+  primaryText: palette.onPrimary,
+  danger: palette.danger,
+  dangerBg: palette.dangerBg,
+  warning: palette.warning,
+  warningBg: palette.warningBg,
+  success: palette.success,
+  successBg: palette.successBg,
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
-export const radius = 10;
+export const radius = theme.radius;

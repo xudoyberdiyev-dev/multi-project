@@ -66,14 +66,14 @@ export default function PasswordResetPage() {
       <h1 className="text-lg font-semibold">{t('auth.resetTitle')}</h1>
       {done ? (
         <>
-          <Alert tone="green">{t('auth.resetDone')}</Alert>
-          <Link className="text-indigo-600 hover:underline" href="/login">
+          <Alert tone="success">{t('auth.resetDone')}</Alert>
+          <Link className="text-primary hover:underline" href="/login">
             {t('auth.toLogin')}
           </Link>
         </>
       ) : phone === null ? (
         <form onSubmit={request} className="flex flex-col gap-4" noValidate>
-          <p className="text-sm text-slate-600">{t('auth.resetHint')}</p>
+          <p className="text-sm text-text-2">{t('auth.resetHint')}</p>
           <Field label={t('auth.phone')} error={phoneForm.formState.errors.phone?.message}>
             {(id) => <Input id={id} type="tel" {...phoneForm.register('phone')} />}
           </Field>
@@ -84,7 +84,7 @@ export default function PasswordResetPage() {
         </form>
       ) : (
         <form onSubmit={confirm} className="flex flex-col gap-4" noValidate>
-          <Alert tone="indigo">{t('auth.codeSent')}</Alert>
+          <Alert tone="primary">{t('auth.codeSent')}</Alert>
           <Field label={t('auth.code')} error={confirmForm.formState.errors.code?.message}>
             {(id) => (
               <Input
@@ -128,7 +128,7 @@ export default function PasswordResetPage() {
         </form>
       )}
       {!done ? (
-        <Link className="text-sm text-indigo-600 hover:underline" href="/login">
+        <Link className="text-sm text-primary hover:underline" href="/login">
           {t('auth.toLogin')}
         </Link>
       ) : null}

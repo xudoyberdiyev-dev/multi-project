@@ -52,11 +52,11 @@ function LoginForm() {
     <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
       <div>
         <h1 className="text-lg font-semibold">{t('auth.loginTitle')}</h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-text-2">
           {t('app.name')} — {t('app.tagline')}
         </p>
       </div>
-      {params.get('expired') ? <Alert tone="amber">{t('auth.sessionExpired')}</Alert> : null}
+      {params.get('expired') ? <Alert tone="warning">{t('auth.sessionExpired')}</Alert> : null}
       <Field label={t('auth.phone')} error={form.formState.errors.phone?.message}>
         {(id) => (
           <Input
@@ -83,7 +83,7 @@ function LoginForm() {
         {form.formState.isSubmitting ? t('common.submitting') : t('auth.login')}
       </Button>
       <div className="flex items-center justify-between text-sm">
-        <Link className="text-indigo-600 hover:underline" href="/password-reset">
+        <Link className="text-primary hover:underline" href="/password-reset">
           {t('auth.forgot')}
         </Link>
         <LocaleSwitch />

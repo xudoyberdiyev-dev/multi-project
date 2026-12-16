@@ -51,7 +51,14 @@ const MenuStack = createNativeStackNavigator<MenuStackParams>();
 
 const theme: Theme = {
   ...DefaultTheme,
-  colors: { ...DefaultTheme.colors, primary: colors.primary, background: colors.bg },
+  colors: {
+    ...DefaultTheme.colors,
+    primary: colors.primary,
+    background: colors.bg,
+    card: colors.card,
+    text: colors.text,
+    border: colors.border,
+  },
 };
 
 function HomeTab() {
@@ -182,7 +189,13 @@ export function MainTabs() {
   const session = useSession();
   const keys = visibleTabs(session.me);
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary }}>
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.text3,
+      }}
+    >
       {keys.map((key) => {
         const tab = TAB_SCREENS[key];
         return (

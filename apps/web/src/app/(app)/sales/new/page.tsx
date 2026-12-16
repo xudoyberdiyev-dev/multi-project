@@ -73,7 +73,9 @@ export default function NewSalePage() {
   const [selected, setSelected] = useState<Product | null>(null);
   const [categoryId, setCategoryId] = useState('');
   const [created, setCreated] = useState<SaleView | null>(null);
-  const [scanNote, setScanNote] = useState<{ tone: 'green' | 'amber'; text: string } | null>(null);
+  const [scanNote, setScanNote] = useState<{ tone: 'success' | 'warning'; text: string } | null>(
+    null,
+  );
 
   // Joy tanlanmagan bo'lsa: chakana — do'kon, ulgurji — ombor (S-21).
   const defaultLocation = (kind: SaleDraft['saleKind']) =>
@@ -157,18 +159,18 @@ export default function NewSalePage() {
       if (r.kind === 'item') {
         setDraft((d) => ({ ...d, items: addItem(d.items, r.item), allowPackOpening: false }));
         setScanNote({
-          tone: 'green',
+          tone: 'success',
           text: t('sales.scanAdded', { name: productLabel(r.lookup.product) }),
         });
         return true;
       }
       if (r.kind === 'product') {
         setSelected(r.product);
-        setScanNote({ tone: 'amber', text: t('sales.scanChoose') });
+        setScanNote({ tone: 'warning', text: t('sales.scanChoose') });
         return true;
       }
       if (r.kind === 'notFound') {
-        setScanNote({ tone: 'amber', text: t('sales.scanNotFound', { code: r.code }) });
+        setScanNote({ tone: 'warning', text: t('sales.scanNotFound', { code: r.code }) });
       }
     } catch {
       // Tarmoq/huquq xatosi — oddiy qidiruv natijalari ko'rinib turadi.
@@ -277,7 +279,7 @@ export default function NewSalePage() {
                 onSelect={setSelected}
                 onScan={onScan}
               />
-              <p className="text-xs text-slate-500">{t('sales.scanHint')}</p>
+              <p className="text-xs text-text-2">{t('sales.scanHint')}</p>
               {scanNote ? <Alert tone={scanNote.tone}>{scanNote.text}</Alert> : null}
               <Field label={t('sales.byCategory')}>
                 {(id) => (
@@ -306,7 +308,7 @@ export default function NewSalePage() {
           >
             {draft.items.length ? (
               <Table>
-                <thead className="bg-slate-50">
+                <thead className="bg-bg">
                   <tr>
                     <Th>{t('common.product')}</Th>
                     <Th>{t('sales.howToSell')}</Th>
@@ -316,7 +318,7 @@ export default function NewSalePage() {
                     <Th />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {draft.items.map((item, i) => {
                     const a = lineAmount(i);
                     return (
@@ -325,7 +327,7 @@ export default function NewSalePage() {
                           {productLabel(item.product)}
                           {a?.belowCost ? (
                             <span className="ml-2">
-                              <Badge tone="amber">{t('sales.belowCost')}</Badge>
+                              <Badge tone="warning">{t('sales.belowCost')}</Badge>
                             </span>
                           ) : null}
                         </Td>
@@ -399,7 +401,7 @@ export default function NewSalePage() {
                 </tbody>
               </Table>
             ) : (
-              <p className="py-6 text-center text-sm text-slate-500">{t('sales.cartEmpty')}</p>
+              <p className="py-6 text-center text-sm text-text-2">{t('sales.cartEmpty')}</p>
             )}
           </Card>
 
@@ -408,7 +410,7 @@ export default function NewSalePage() {
           ) : null}
 
           {pv?.shortages.length ? (
-            <Alert tone="red" title={t('sales.shortages')}>
+            <Alert tone="danger" title={t('sales.shortages')}>
               <ul className="list-disc pl-5">
                 {pv.shortages.map((s, i) => (
                   <li key={i}>
@@ -427,7 +429,7 @@ export default function NewSalePage() {
 
           {pv?.packOpenings.length ? (
             <Alert
-              tone={packState.needsConfirmation ? 'amber' : 'indigo'}
+              tone={packState.needsConfirmation ? 'warning' : 'primary'}
               title={t('sales.packOpenings')}
             >
               <ul className="mb-2 list-disc pl-5">
@@ -460,7 +462,7 @@ export default function NewSalePage() {
           ) : null}
 
           {pv?.belowCostLines.length ? (
-            <Alert tone="amber">{t('sales.belowCostWarning')}</Alert>
+            <Alert tone="warning">{t('sales.belowCostWarning')}</Alert>
           ) : null}
 
           <Card>
@@ -494,7 +496,7 @@ export default function NewSalePage() {
                 />
                 <Row label={t('sales.total')} value={pv?.total} currency={draft.currency} strong />
                 {pv && !isZero(pv.advanceAvailable) ? (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-text-2">
                     {t('sales.advanceAvailable', {
                       amount: formatMoney(pv.advanceAvailable, draft.currency, {
                         UZS: t('enums.currency.UZS'),
@@ -517,7 +519,7 @@ export default function NewSalePage() {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <p className="text-xs font-medium text-slate-600">{t('common.payments')}</p>
+                <p className="text-xs font-medium text-text-2">{t('common.payments')}</p>
                 {draft.payments.map((p, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2">
                     <Select
@@ -627,7 +629,7 @@ export default function NewSalePage() {
               </div>
             </div>
             {draft.items.length && split.errors.length ? (
-              <ul className="mt-3 list-disc pl-5 text-sm text-red-700">
+              <ul className="mt-3 list-disc pl-5 text-sm text-danger">
                 {split.errors.map((e) => (
                   <li key={e}>{errorText[e]}</li>
                 ))}
@@ -665,7 +667,7 @@ function Row({
 }) {
   return (
     <div
-      className={`flex justify-between ${strong ? 'text-base font-semibold' : ''} ${danger ? 'text-red-700' : ''}`}
+      className={`flex justify-between ${strong ? 'text-base font-semibold' : ''} ${danger ? 'text-danger' : ''}`}
     >
       <span>{label}</span>
       <MoneyText value={value ?? null} currency={currency} />

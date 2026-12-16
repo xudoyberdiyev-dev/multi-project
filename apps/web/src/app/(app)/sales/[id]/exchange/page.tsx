@@ -86,7 +86,7 @@ export default function ExchangePage() {
           </Card>
           <Card title={t('sales.newGoods')}>
             <div className="flex flex-col gap-3">
-              {s.locationId ? null : <Alert tone="amber">{t('stock.chooseLocation')}</Alert>}
+              {s.locationId ? null : <Alert tone="warning">{t('stock.chooseLocation')}</Alert>}
               <ProductSearch locationId={s.locationId ?? undefined} onSelect={setSelected} />
               {selected && s.locationId ? (
                 <AddItemPanel
@@ -99,7 +99,7 @@ export default function ExchangePage() {
               ) : null}
               {items.length ? (
                 <Table>
-                  <thead className="bg-slate-50">
+                  <thead className="bg-bg">
                     <tr>
                       <Th>{t('common.product')}</Th>
                       <Th>{t('warehouse.mode')}</Th>
@@ -107,7 +107,7 @@ export default function ExchangePage() {
                       <Th />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-line">
                     {items.map((i) => (
                       <tr key={i.key}>
                         <Td>{productLabel(i.product)}</Td>

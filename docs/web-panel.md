@@ -227,3 +227,28 @@ Har ishga tushishda yangi nomli yozuvlar yaratadi; tugagach vaqtinchalik bazani 
 > 2026-12-15: framework'siz kod (API turlari, pul, format, xatolar, idempotency, savat, hisobot
 > so'rovi, transliteratsiya) `packages/shared` (`@multishop/shared`) ga ko'chirildi — mobil ilova
 > (docs/mobile.md) ham shu paketdan foydalanadi. Web xatti-harakati o'zgarmadi.
+
+## 11. Ranglar (egasi tanlagan, 15-dekabr)
+
+Yo'nalish: zamonaviy oq fon + binafsha urg'u (`#7C3AED`), burchak radiusi 10 px, shrift Inter.
+Sahifa tuzilishi va joylashuvi o'zgarmadi — faqat ranglar, radius va shrift tokenlarga o'tkazildi.
+
+- **Qayerda:** `apps/web/src/app/globals.css`, `:root` bloki (`--primary`, `--primary-hover`,
+  `--primary-active`, `--primary-soft`, `--primary-border`, `--bg`, `--card`, `--border`, `--text`,
+  `--text-2`, `--text-3`, `--success(-bg)`, `--warning(-bg)`, `--danger(-bg)`, `--radius`). Rangni
+  o'zgartirish uchun faqat shu qiymatni almashtiring — butun panel yangilanadi.
+- **Tailwind nomlari** (`@theme inline` orqali): `bg-primary`, `hover:bg-primary-hover`,
+  `bg-primary-soft` (faol menyu bandi), `border-primary-border`, `bg-bg`, `bg-card`, `border-line`,
+  `divide-line`, `text-text`, `text-text-2`, `text-text-3`, `bg-success-bg text-success`,
+  `bg-warning-bg text-warning`, `bg-danger-bg text-danger`, `text-on-primary`, `rounded-theme`.
+  Kodda `slate-*`, `indigo-*`, `red-*` kabi to'g'ridan-to'g'ri Tailwind ranglari ishlatilmaydi —
+  `src/lib/theme.test.ts` buni tekshiradi.
+- **Holat belgilari:** `Badge`/`Alert` ohanglari — `neutral`, `primary`, `success` (to'langan, o'tkazilgan),
+  `warning` (nasiya, diqqat), `danger` (qarz, bekor qilingan, xato). Holat → ohang moslamasi bitta
+  joyda: `src/lib/status-tone.ts` (hujjat, import, SMS holatlari).
+- **Mobil bilan moslik:** xuddi shu qiymatlar `packages/shared/src/theme.ts` da (mobil ilova undan
+  oladi). Rangni o'zgartirsangiz ikkala faylni ham yangilang — `theme.test.ts` farq bo'lsa yiqiladi.
+- **Shrift:** Inter `next/font/google` bilan (`src/app/layout.tsx`) — `next build` paytida Google
+  Fonts'dan bir marta yuklab olinib, saytning o'zi bilan beriladi (foydalanuvchi brauzeri Google'ga
+  murojaat qilmaydi). Build muhitida internet bo'lmasa build yiqiladi; unda `layout.tsx` dagi
+  `Inter(...)` ni olib tashlang — `--font-body` o'zi `Inter, ui-sans-serif, system-ui` ga tushadi.

@@ -85,10 +85,10 @@ export default function ReportsPage() {
               setGroupBy('');
             }}
             className={cx(
-              'rounded-md border px-3 py-1.5 text-sm',
+              'rounded-theme border px-3 py-1.5 text-sm',
               r === name
-                ? 'border-indigo-600 bg-indigo-600 text-white'
-                : 'border-slate-300 bg-white hover:bg-slate-50',
+                ? 'border-primary bg-primary text-on-primary'
+                : 'border-line bg-card hover:bg-bg',
             )}
           >
             {t(`reports.names.${r}`)}
@@ -269,7 +269,7 @@ function ReportTable({ report }: { report: Report }) {
     c.type === 'money' || c.type === 'number' ? 'text-right' : '';
   return (
     <Table>
-      <thead className="bg-slate-50">
+      <thead className="bg-bg">
         <tr>
           {report.columns.map((c) => (
             <Th key={c.key} className={right(c)}>
@@ -278,7 +278,7 @@ function ReportTable({ report }: { report: Report }) {
           ))}
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100">
+      <tbody className="divide-y divide-line">
         {report.rows.map((row, i) => (
           <tr key={i}>
             {report.columns.map((c) => (
@@ -290,7 +290,7 @@ function ReportTable({ report }: { report: Report }) {
         ))}
       </tbody>
       {report.totals ? (
-        <tfoot className="bg-slate-50 font-semibold">
+        <tfoot className="bg-bg font-semibold">
           <tr>
             {report.columns.map((c, i) => (
               <Td key={c.key} className={right(c)}>

@@ -27,6 +27,7 @@ import type {
 import { formatMoney } from '@multishop/shared/money';
 import { formatDateTime } from '@multishop/shared/format';
 import { useI18n } from '@/lib/i18n';
+import { importStatusTone } from '@/lib/status-tone';
 import { useDocumentSubmit } from '@/lib/use-submit';
 
 const SECTIONS: ImportSection[] = ['stock', 'customers', 'suppliers'];
@@ -129,7 +130,7 @@ export default function ImportPage() {
         </Card>
         <Card title={t('import.templates')}>
           <div className="flex flex-col gap-2">
-            <p className="text-sm text-slate-600">{t('import.templatesHint')}</p>
+            <p className="text-sm text-text-2">{t('import.templatesHint')}</p>
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="secondary"
@@ -198,7 +199,9 @@ export default function ImportPage() {
               key: 'status',
               title: t('common.status'),
               render: (x) => (
-                <Badge tone={statusTone(x.status)}>{t(`enums.importStatus.${x.status}`)}</Badge>
+                <Badge tone={importStatusTone(x.status)}>
+                  {t(`enums.importStatus.${x.status}`)}
+                </Badge>
               ),
             },
             { key: 'rows', title: t('import.rows'), render: (x) => x.summary?.rows ?? '—' },
@@ -248,7 +251,7 @@ function JobView({
   const errors = job.errors ?? [];
   const preview = job.preview ?? [];
   const previewCols = preview[0] ? Object.keys(preview[0]) : [];
-  const tone = statusTone(job.status);
+  const tone = importStatusTone(job.status);
   const sm = job.summary;
   const labels = { UZS: t('enums.currency.UZS'), USD: t('enums.currency.USD') };
   const moneyList = (m: Record<Currency, string> | undefined) =>
@@ -264,9 +267,7 @@ function JobView({
         <span className="flex items-center gap-2">
           {t('import.job', { id: job.id.slice(0, 8) })}
           <Badge tone={tone}>{t(`enums.importStatus.${job.status}`)}</Badge>
-          <span className="text-xs font-normal text-slate-500">
-            {formatDateTime(job.createdAt)}
-          </span>
+          <span className="text-xs font-normal text-text-2">{formatDateTime(job.createdAt)}</span>
         </span>
       }
       actions={
@@ -284,7 +285,7 @@ function JobView({
     >
       <div className="flex flex-col gap-4">
         <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          <dt className="text-slate-500">{t('import.rows')}</dt>
+          <dt className="text-text-2">{t('import.rows')}</dt>
           <dd>
             {sm
               ? t('import.rowsBySection', {
@@ -295,21 +296,21 @@ function JobView({
                 })
               : '—'}
           </dd>
-          <dt className="text-slate-500">{t('import.products')}</dt>
+          <dt className="text-text-2">{t('import.products')}</dt>
           <dd>{sm?.products ?? '—'}</dd>
-          <dt className="text-slate-500">{t('import.totalUnits')}</dt>
+          <dt className="text-text-2">{t('import.totalUnits')}</dt>
           <dd>
             {sm ? `${sm.totalUnits} (${t('import.fullPacks', { count: sm.fullPacks })})` : '—'}
           </dd>
-          <dt className="text-slate-500">{t('import.stockValue')}</dt>
+          <dt className="text-text-2">{t('import.stockValue')}</dt>
           <dd>{moneyList(sm?.stockValue)}</dd>
-          <dt className="text-slate-500">{t('import.customerDebt')}</dt>
+          <dt className="text-text-2">{t('import.customerDebt')}</dt>
           <dd>{moneyList(sm?.customerDebt)}</dd>
-          <dt className="text-slate-500">{t('import.customerAdvance')}</dt>
+          <dt className="text-text-2">{t('import.customerAdvance')}</dt>
           <dd>{moneyList(sm?.customerAdvance)}</dd>
-          <dt className="text-slate-500">{t('import.supplierDebt')}</dt>
+          <dt className="text-text-2">{t('import.supplierDebt')}</dt>
           <dd>{moneyList(sm?.supplierDebt)}</dd>
-          <dt className="text-slate-500">{t('import.newCounterparties')}</dt>
+          <dt className="text-text-2">{t('import.newCounterparties')}</dt>
           <dd>
             {sm
               ? t('import.newCounterpartiesValue', {
@@ -318,11 +319,11 @@ function JobView({
                 })
               : '—'}
           </dd>
-          <dt className="text-slate-500">{t('import.errors')}</dt>
-          <dd className={errors.length ? 'font-medium text-red-700' : ''}>{errors.length}</dd>
+          <dt className="text-text-2">{t('import.errors')}</dt>
+          <dd className={errors.length ? 'font-medium text-danger' : ''}>{errors.length}</dd>
           {job.openingDocumentId ? (
             <>
-              <dt className="text-slate-500">{t('documents.related')}</dt>
+              <dt className="text-text-2">{t('documents.related')}</dt>
               <dd>
                 <DocLink id={job.openingDocumentId} />
               </dd>
@@ -331,9 +332,9 @@ function JobView({
         </dl>
         {errors.length ? (
           <div>
-            <p className="mb-2 text-sm text-red-700">{t('import.fixErrors')}</p>
+            <p className="mb-2 text-sm text-danger">{t('import.fixErrors')}</p>
             <Table>
-              <thead className="bg-slate-50">
+              <thead className="bg-bg">
                 <tr>
                   <Th>{t('import.sheet')}</Th>
                   <Th>{t('import.row')}</Th>
@@ -341,7 +342,7 @@ function JobView({
                   <Th>{t('import.message')}</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {errors.slice(0, 500).map((e, i) => (
                   <tr key={i}>
                     <Td>{e.sheet}</Td>
@@ -358,14 +359,14 @@ function JobView({
           <div>
             <p className="mb-2 text-sm font-medium">{t('import.preview')}</p>
             <Table>
-              <thead className="bg-slate-50">
+              <thead className="bg-bg">
                 <tr>
                   {previewCols.map((c) => (
                     <Th key={c}>{c}</Th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {preview.map((r, i) => (
                   <tr key={i}>
                     {previewCols.map((c) => (
@@ -382,11 +383,4 @@ function JobView({
       </div>
     </Card>
   );
-}
-
-function statusTone(status: ImportJob['status']): 'green' | 'red' | 'indigo' | 'gray' {
-  if (status === 'APPLIED') return 'green';
-  if (status === 'FAILED') return 'red';
-  if (status === 'VALIDATED') return 'indigo';
-  return 'gray';
 }

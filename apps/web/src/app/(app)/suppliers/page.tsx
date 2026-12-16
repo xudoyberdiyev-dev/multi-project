@@ -59,7 +59,7 @@ export default function SuppliersPage() {
                   {s.name}
                   {!s.isActive ? (
                     <span className="ml-2">
-                      <Badge tone="gray">{t('common.inactive')}</Badge>
+                      <Badge tone="neutral">{t('common.inactive')}</Badge>
                     </span>
                   ) : null}
                 </span>

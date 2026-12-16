@@ -150,10 +150,10 @@ function ExpenseForm() {
               <PaymentsEditor rows={payments} onChange={setPayments} fixedCurrency={currency} />
             )}
           </Field>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-text-2">
             {t('warehouse.paidNow')}: <MoneyText value={paid} currency={currency} />
           </p>
-          {overpaid ? <Alert tone="amber">{t('warehouse.paymentExceeds')}</Alert> : null}
+          {overpaid ? <Alert tone="warning">{t('warehouse.paymentExceeds')}</Alert> : null}
           <Field label={t('common.note')}>
             {(id) => (
               <Textarea id={id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

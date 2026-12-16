@@ -1,0 +1,89 @@
+# Multishop — savdo va ombor tizimi
+
+Oyoq kiyim ulgurji va chakana savdosi uchun savdo va ombor tizimi: katalog (modellar, qadoq
+konfiguratsiyalari), ombor qoldig'i, savdo, mijoz va yetkazib beruvchi qarzlari, hisobotlar.
+Ko'p kompaniyali (multi-tenant) backend, veb va mobil ilovalar.
+
+## Monorepo tuzilishi (ADR-007)
+
+```
+apps/
+  api/      NestJS 11 + Prisma 6 + PostgreSQL 16 (backend, Sprint 1 da tayyor)
+  web/      Next.js (ADR-002) — hali boshlanmagan
+  mobile/   Flutter + Riverpod (ADR-001, ADR-008) — hali boshlanmagan
+packages/   umumiy turlar (keyin openapi.yaml dan generatsiya qilinadi)
+docs/       sprint hujjatlari (docs/sprint-1.md — Sprint 1 spetsifikatsiyasi)
+```
+
+`apps/api/prisma/schema.prisma` — ma'lumotlar bazasining yagona manbai (ADR-004).
+
+## Lokal ishga tushirish
+
+Talablar: Node.js 22 (`.nvmrc`), PostgreSQL 16.
+
+```bash
+# 1. Baza (misol)
+sudo -u postgres psql -c "CREATE ROLE multishop LOGIN PASSWORD 'multishop' CREATEDB"
+sudo -u postgres psql -c "CREATE DATABASE multishop_dev OWNER multishop"
+
+# 2. Muhit o'zgaruvchilari
+cp apps/api/.env.example apps/api/.env   # DATABASE_URL, JWT_ACCESS_SECRET (>= 32 belgi), SEED_* ni to'ldiring
+
+# 3. O'rnatish, migratsiya, seed
+npm ci
+npm run db:migrate          # prisma migrate dev
+npm run db:seed             # 31 ruxsat; SEED_* berilsa — kompaniya, "Egasi" roli va egasi
+npm run start:dev -w apps/api
+```
+
+API: `http://localhost:3000/api/v1`, tekshiruv: `GET /api/v1/health` → `{"status":"ok"}`.
+
+Production'da `npm run db:deploy` (prisma migrate deploy), `npm run build`, `npm run start:prod -w apps/api`.
+`JWT_ACCESS_SECRET` bo'lmasa yoki 32 belgidan qisqa bo'lsa, production'da ilova ishga tushmaydi.
+
+## Testlar
+
+```bash
+sudo -u postgres psql -c "CREATE DATABASE multishop_test OWNER multishop"
+npm test                    # unit + e2e (apps/api/.env.test dagi lokal test bazasi)
+npm run lint -w apps/api
+npm run build -w apps/api
+```
+
+E2e testlar haqiqiy PostgreSQL'da ishlaydi: boshida test bazasi tozalanib migratsiyalar qo'llanadi
+(faqat nomi `_test` bilan tugaydigan baza), har test faylidan oldin jadvallar `TRUNCATE` qilinadi.
+CI: `.github/workflows/ci.yml` (Node 22, Postgres 16, migrate deploy, lint, build, test).
+
+## API konvensiyalari (qisqa)
+
+- Barcha yo'llar `/api/v1` ostida; `Authorization: Bearer <access token>` (`@Public()` dan tashqari).
+- Xatolar RFC 9457 `application/problem+json`: `{type, title, status, code, detail, errors?}`;
+  400 `VALIDATION`, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, biznes qoidalari — 409 va aniq `code`.
+- Pul JSON'da satr: javobda 2 xona (`"144000.00"`), birlik narxi 4 xona; so'rovda faqat satr
+  (`^-?\d{1,16}(\.\d{1,2})?$`), JSON son — 400. Hisob-kitob faqat Decimal bilan.
+- Access token 15 daqiqa (HS256, `sub` = foydalanuvchi, `cid` = kompaniya); refresh token 30 kun,
+  bazada faqat SHA-256 xeshi, har yangilashda almashtiriladi.
+- RBAC (ADR-014): `@RequirePermission('catalog.manage')`. Ruxsatlar tokenga yozilmaydi — har so'rovda
+  bazadan yuklanadi, shuning uchun rol o'zgarishi va foydalanuvchini o'chirish darhol kuchga kiradi.
+- Multi-tenant (ADR-005): har so'rov chaqiruvchining `companyId` si bo'yicha filtrlanadi;
+  boshqa kompaniya yozuvi — 404.
+
+## Sprint 1 holati
+
+Bajarildi:
+
+- Monorepo, CI, Prisma boshlang'ich migratsiyasi, idempotent seed (31 ruxsat, "Egasi" roli).
+- Kirish: login (5 xato → 15 daqiqa blok), refresh rotation, logout, `/me`, parolni almashtirish,
+  SMS kod bilan parolni tiklash.
+- RBAC va multi-tenant filtrlash, audit jurnali (katalog, joylar, login).
+- Katalog: kategoriyalar, belgilar, brendlar, qadoq konfiguratsiyalari, modellar, narxlar, joylar.
+
+Bajarilmadi (keyingi sprintlar):
+
+- Model rasmi yuklash `PUT /products/{id}/image` (fayl saqlash, ADR-018).
+- CBU valyuta kursi (`/exchange-rates`, Sprint 3), `/dashboard`, `/notifications`.
+- PostgreSQL RLS siyosatlari (ADR-005 qo'shimcha himoya) — hozir faqat ilova darajasida filtrlash.
+- Haqiqiy Eskiz.uz SMS yuboruvchi va doimiy (Redis/DB) tiklash kodi ombori — Sprint 5.
+  Hozir: `LoggingSmsSender` (kodni log'ga yozmaydi) va xotiradagi `ResetCodeStore`
+  (10 daqiqa, 5 urinish; bitta instans uchun).
+- Veb (Next.js) va mobil (Flutter) UI.

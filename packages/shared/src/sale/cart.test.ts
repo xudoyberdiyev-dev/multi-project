@@ -4,11 +4,13 @@ import {
   buildSaleRequest,
   emptyDraft,
   fillRemaining,
+  itemFromBarcode,
   packOpeningState,
   validatePaymentSplit,
   type CartItem,
   type CartProduct,
 } from './cart';
+import type { BarcodeLookup, Product } from '../api-types';
 
 const shoe: CartProduct = {
   id: 'p1',
@@ -221,5 +223,70 @@ describe('payment split: payments + advance + debt = total', () => {
     );
     expect(payments[1]!.amount).toBe('500.00');
     expect(validatePaymentSplit({ ...base, payments }).debt).toBe('0.00');
+  });
+});
+
+describe('itemFromBarcode', () => {
+  const product = (over: Partial<Product> = {}): Product => ({
+    id: 'p1',
+    categoryId: 'c',
+    brandId: null,
+    packConfigId: 'pc',
+    imageFileId: null,
+    article: 'A1',
+    name: 'Krossovka',
+    color: 'qora',
+    unitKind: 'PACKED',
+    minStock: null,
+    isActive: true,
+    priceCurrency: 'UZS',
+    wholesalePackPrice: '120000.00',
+    wholesaleUnitPrice: '10000.0000',
+    retailUnitPrice: '15000.00',
+    sizes: [],
+    attributes: [],
+    stockUnits: 0,
+    ...over,
+  });
+  const lookup = (p: Product, unit: 'PACK' | 'UNIT', size = ''): BarcodeLookup => ({
+    product: p,
+    match: { code: '4006381333931', unit, size },
+  });
+
+  it('maps a pack code to one full pack and a size code to one pair', () => {
+    expect(itemFromBarcode(lookup(product(), 'PACK'), 'k')).toEqual({
+      key: 'k',
+      product: { id: 'p1', name: 'Krossovka', article: 'A1', color: 'qora', unitKind: 'PACKED' },
+      discount: '',
+      mode: 'FULL_PACK',
+      quantity: 1,
+    });
+    expect(itemFromBarcode(lookup(product(), 'UNIT', '41'), 'k')).toMatchObject({
+      mode: 'UNIT',
+      size: '41',
+      quantity: 1,
+    });
+    expect(itemFromBarcode(lookup(product(), 'UNIT', ''), 'k')).toBeNull();
+  });
+
+  it('maps piece products by size and rejects unknown sizes or inactive products', () => {
+    const blanketP = product({
+      unitKind: 'PIECE',
+      packConfigId: null,
+      sizes: [
+        { size: '1.5', wholesaleUnitPrice: '1', retailUnitPrice: '1', isActive: true },
+        { size: '2', wholesaleUnitPrice: '1', retailUnitPrice: '1', isActive: false },
+      ],
+    });
+    expect(itemFromBarcode(lookup(blanketP, 'UNIT', '1.5'), 'k')).toMatchObject({
+      mode: 'PIECE',
+      size: '1.5',
+      quantity: 1,
+    });
+    expect(itemFromBarcode(lookup(blanketP, 'UNIT', '2'), 'k')).toBeNull();
+    expect(itemFromBarcode(lookup(blanketP, 'PACK'), 'k')).toBeNull();
+    const noSizes = product({ unitKind: 'PIECE', packConfigId: null });
+    expect(itemFromBarcode(lookup(noSizes, 'UNIT', ''), 'k')).toMatchObject({ mode: 'PIECE' });
+    expect(itemFromBarcode(lookup(product({ isActive: false }), 'PACK'), 'k')).toBeNull();
   });
 });

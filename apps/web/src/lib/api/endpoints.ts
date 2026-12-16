@@ -64,6 +64,8 @@ export const catalogApi = {
     api().patch<T.PackConfig>(`pack-configs/${id(pid)}`, body),
   products: (query?: T.ProductListQuery) => api().get<T.Page<T.Product>>('products', q(query)),
   product: (pid: string) => api().get<T.Product>(`products/${id(pid)}`),
+  /** Sprint 6: aniq qidiruv; 404 — topilmadi, 400 — kod noto'g'ri. */
+  productByBarcode: (code: string) => api().get<T.BarcodeLookup>(`products/barcode/${id(code)}`),
   createProduct: (body: T.ProductInput) => api().post<T.Product>('products', body),
   updateProduct: (pid: string, body: Partial<T.ProductInput>) =>
     api().patch<T.Product>(`products/${id(pid)}`, body),

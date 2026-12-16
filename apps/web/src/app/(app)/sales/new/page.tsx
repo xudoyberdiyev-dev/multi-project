@@ -53,6 +53,9 @@ import {
   type CartItem,
   type SaleDraft,
 } from '@multishop/shared/sale/cart';
+import { resolveBarcodeScan } from '@multishop/shared/sale/scan';
+import { lineKey } from '@/components/lines';
+import { lookupOrNull } from '@/lib/barcodes';
 import { useDocumentSubmit } from '@/lib/use-submit';
 import { AddItemPanel } from './add-item';
 
@@ -70,6 +73,7 @@ export default function NewSalePage() {
   const [selected, setSelected] = useState<Product | null>(null);
   const [categoryId, setCategoryId] = useState('');
   const [created, setCreated] = useState<SaleView | null>(null);
+  const [scanNote, setScanNote] = useState<{ tone: 'green' | 'amber'; text: string } | null>(null);
 
   // Joy tanlanmagan bo'lsa: chakana — do'kon, ulgurji — ombor (S-21).
   const defaultLocation = (kind: SaleDraft['saleKind']) =>
@@ -138,6 +142,40 @@ export default function NewSalePage() {
     if (blocked) return;
     submit.mutate(buildSaleRequest(effective));
   };
+  /**
+   * Skaner (Sprint 6): Enter bosilganda kod aniq shtrix-kod bo'lsa — tovar savatga darhol qo'shiladi
+   * (1 qadoq / juft / dona) yoki usul tanlash oynasi ochiladi. Shtrix-kod bo'lmasa — oddiy qidiruv.
+   */
+  const onScan = async (raw: string): Promise<boolean> => {
+    setScanNote(null);
+    try {
+      const r = await resolveBarcodeScan(
+        raw,
+        (code) => lookupOrNull(code, catalogApi.productByBarcode),
+        lineKey(),
+      );
+      if (r.kind === 'item') {
+        setDraft((d) => ({ ...d, items: addItem(d.items, r.item), allowPackOpening: false }));
+        setScanNote({
+          tone: 'green',
+          text: t('sales.scanAdded', { name: productLabel(r.lookup.product) }),
+        });
+        return true;
+      }
+      if (r.kind === 'product') {
+        setSelected(r.product);
+        setScanNote({ tone: 'amber', text: t('sales.scanChoose') });
+        return true;
+      }
+      if (r.kind === 'notFound') {
+        setScanNote({ tone: 'amber', text: t('sales.scanNotFound', { code: r.code }) });
+      }
+    } catch {
+      // Tarmoq/huquq xatosi — oddiy qidiruv natijalari ko'rinib turadi.
+    }
+    return false;
+  };
+
   const newSale = () => {
     setDraft(emptyDraft(draft.locationId, draft.saleKind));
     setCustomer(null);
@@ -237,7 +275,10 @@ export default function NewSalePage() {
                 locationId={locationId || undefined}
                 categoryId={categoryId || undefined}
                 onSelect={setSelected}
+                onScan={onScan}
               />
+              <p className="text-xs text-slate-500">{t('sales.scanHint')}</p>
+              {scanNote ? <Alert tone={scanNote.tone}>{scanNote.text}</Alert> : null}
               <Field label={t('sales.byCategory')}>
                 {(id) => (
                   <CategorySelect id={id} value={categoryId} onChange={setCategoryId} allowAll />

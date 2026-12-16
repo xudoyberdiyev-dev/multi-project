@@ -5,6 +5,12 @@ import type { ApiClient, Query } from './client';
  * Mobil ishlatadigan endpointlar (docs/web-panel.md §7 — haqiqiy shartnoma). Yo'llar `/api/v1` siz.
  * Hujjat yaratuvchi so'rovlar `Idempotency-Key` bilan (ADR-019 qoida 5).
  */
+export interface PushDeviceInput {
+  expoPushToken: string;
+  platform: 'ios' | 'android';
+  locale?: T.Locale;
+}
+
 const id = (v: string) => encodeURIComponent(v);
 const q = (o: object | undefined): Query => (o ?? {}) as Query;
 
@@ -27,6 +33,13 @@ export function createEndpoints(api: ApiClient) {
     catalog: {
       products: (query?: T.ProductListQuery) => api.get<T.Page<T.Product>>('products', q(query)),
       product: (pid: string) => api.get<T.Product>(`products/${id(pid)}`),
+      /** Shtrix-kod bo'yicha aniq qidiruv (Sprint 6): 404 — kod hech bir tovarda yo'q. */
+      byBarcode: (code: string) => api.get<T.BarcodeLookup>(`products/barcode/${id(code)}`),
+    },
+    push: {
+      /** Expo push tokenini ro'yxatdan o'tkazish (token bo'yicha upsert, takrorlash xavfsiz). */
+      register: (body: PushDeviceInput) => api.post<unknown>('me/push-devices', body),
+      unregister: (token: string) => api.request<void>('DELETE', `me/push-devices/${id(token)}`),
     },
     locations: {
       list: () => api.get<T.Location[]>('locations'),

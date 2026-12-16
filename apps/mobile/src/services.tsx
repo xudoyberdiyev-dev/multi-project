@@ -8,6 +8,8 @@ import { API_URL } from './config';
 import { secureStorage } from './lib/secure-storage';
 import { deviceBiometrics, type Biometrics } from './lock/biometrics';
 import { createPinStore, type PinStore } from './lock/pin';
+import { expoPushNative, installForegroundHandler } from './push/native';
+import { createPushService, type PushService } from './push/push';
 
 /** Ilova bo'ylab yagona obyektlar; testlarda soxtalari beriladi. */
 export interface Services {
@@ -15,6 +17,8 @@ export interface Services {
   endpoints: Endpoints;
   pins: PinStore;
   biometrics: Biometrics;
+  /** Expo push bildirishnomalar (Sprint 6). */
+  push: PushService;
   apiUrl: string;
   deviceName: string;
   /** Refresh rad etilganda (sessiya tugadi) chaqiriladi; obunani bekor qilish funksiyasini qaytaradi. */
@@ -29,11 +33,14 @@ export function createServices(): Services {
     tokens: createTokenStore(secureStorage),
     onSessionExpired: () => listeners.forEach((l) => l()),
   });
+  const endpoints = createEndpoints(api);
+  installForegroundHandler();
   return {
     api,
-    endpoints: createEndpoints(api),
+    endpoints,
     pins: createPinStore(secureStorage),
     biometrics: deviceBiometrics,
+    push: createPushService({ storage: secureStorage, endpoints, native: expoPushNative }),
     apiUrl: API_URL,
     deviceName: `Multishop ${Platform.OS}`,
     onSessionExpired(listener) {

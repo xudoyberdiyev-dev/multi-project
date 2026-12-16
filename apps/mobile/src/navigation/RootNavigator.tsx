@@ -1,11 +1,17 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
+import {
+  DefaultTheme,
+  NavigationContainer,
+  useNavigationContainerRef,
+  type Theme,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSession } from '../auth/session';
 import { useI18n } from '../i18n';
 import { useLock } from '../lock/lock-context';
+import { usePushNotifications } from '../push/usePush';
 import { CustomerDetailScreen } from '../screens/customers/CustomerDetailScreen';
 import { CustomerPaymentScreen } from '../screens/customers/CustomerPaymentScreen';
 import { CustomersListScreen } from '../screens/customers/CustomersListScreen';
@@ -217,6 +223,8 @@ function StartError() {
 export function RootNavigator() {
   const session = useSession();
   const lock = useLock();
+  const navRef = useNavigationContainerRef<TabParams>();
+  const onNavReady = usePushNotifications(navRef);
 
   if (session.status === 'loading') return <Loading />;
   if (session.status === 'error') return <StartError />;
@@ -226,7 +234,7 @@ export function RootNavigator() {
 
   return (
     <View style={styles.full}>
-      <NavigationContainer theme={theme}>
+      <NavigationContainer theme={theme} ref={navRef} onReady={onNavReady}>
         <MainTabs />
       </NavigationContainer>
       {lock.locked ? (

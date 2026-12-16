@@ -381,6 +381,7 @@ model Product {
   batches    Batch[]
   lines      DocumentLine[]
   movements  StockMovement[]
+  barcodes   ProductBarcode[] // Sprint 6 (faqat Prisma relation, ustun emas)
 
   @@unique([companyId, article, color])
   @@index([companyId, name])
@@ -913,4 +914,52 @@ model PasswordResetCode {
   createdAt DateTime @default(now())
 
   @@index([expiresAt])
+}
+
+// ───────────────────────── 13. SHTRIX-KODLAR (Sprint 6) ─────────────────────────
+
+// Shtrix-kod qaysi sotiladigan birlikka tegishli: butun qadoq yoki bitta juft/dona.
+enum BarcodeUnit {
+  PACK // qadoqli tovarning to'liq qadog'i (size = "")
+  UNIT // juft (qadoqli tovar o'lchami) yoki dona (donali tovar o'lchami; o'lchamsiz — "")
+}
+
+// Tovar shtrix-kodlari (docs/sprint-6.md). Alohida jadval, chunki: (1) qadoqli modelning har
+// o'lchami o'z EAN kodiga ega, lekin o'lchamlar PackConfigItem da — modelga xos qator yo'q;
+// (2) ProductSize narx yangilanganda qayta yaratiladi; (3) bitta birlikka bir nechta kod bo'lishi
+// mumkin (ishlab chiqaruvchi EAN + ichki kod). Kod kompaniya ichida noyob (normallashtirilgan
+// ko'rinishda, qoidalar — packages/shared/src/barcode.ts).
+model ProductBarcode {
+  id        String      @id @default(uuid()) @db.Uuid
+  companyId String      @db.Uuid
+  productId String      @db.Uuid
+  code      String
+  unit      BarcodeUnit
+  size      String      @default("")
+  createdAt DateTime    @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, code])
+  @@index([productId])
+}
+
+// ───────────────────────── 14. PUSH QURILMALAR (Sprint 6) ─────────────────────────
+
+// Mobil ilova Expo push tokenlari (docs/sprint-6.md). Token global noyob: qurilmada boshqa
+// foydalanuvchi kirsa yozuv unga o'tadi. DeviceNotRegistered javobida disabledAt qo'yiladi.
+// Mavjud modellarni o'zgartirmaslik uchun relation maydonlarisiz (faqat ustunlar).
+model PushDevice {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @db.Uuid
+  userId        String    @db.Uuid
+  expoPushToken String    @unique
+  platform      String // ios | android
+  locale        Locale?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  disabledAt    DateTime?
+
+  @@index([userId])
+  @@index([companyId])
 }

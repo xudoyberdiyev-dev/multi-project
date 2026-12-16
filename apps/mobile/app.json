@@ -22,6 +22,22 @@
         {
           "faceIDPermission": "Ilovani Face ID bilan ochish uchun ruxsat bering."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Tovar shtrix-kodini skanerlash uchun kameraga ruxsat bering.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1d4ed8",
+          "defaultChannel": "default"
+        }
       ]
     ]
   }

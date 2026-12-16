@@ -10,7 +10,7 @@ import {
   ProductPricesInput,
 } from '../dto/product.dto';
 import { Product } from './product.mapper';
-import { ProductsService } from './products.service';
+import { BarcodeLookup, ProductsService } from './products.service';
 
 @Controller('products')
 export class ProductsController {
@@ -20,6 +20,13 @@ export class ProductsController {
   @RequirePermission('catalog.view')
   list(@CurrentUser() user: AuthUser, @Query() query: ProductListQuery): Promise<Page<Product>> {
     return this.products.list(user, query);
+  }
+
+  /** Skaner uchun aniq qidiruv (docs/sprint-6.md): 404 — topilmadi, 400 — kod noto'g'ri. */
+  @Get('barcode/:code')
+  @RequirePermission('catalog.view')
+  byBarcode(@CurrentUser() user: AuthUser, @Param('code') code: string): Promise<BarcodeLookup> {
+    return this.products.findByBarcode(user, code);
   }
 
   @Post()
